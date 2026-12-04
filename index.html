@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qhTdroLcJV3leHbJkwM7b9UCkSJ6MsSpjtfJyvRAlmc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F2hTq7entjQ1aQjC3hRyOyxoykQ2Mma98J8B5XxZHvE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1098,7 +1098,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.16.1';
+var VER = '0.16.3';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -1261,7 +1261,7 @@ async function api(act, date) {
   var corp = Object.assign({ act: act, sesiune: S.sesiune }, date || {});
   var r;
   try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corp), redirect: 'follow', credentials: 'omit' }); }
-  catch (e) { throw new Error('Fără legătură cu serverul. Verifică internetul și încearcă din nou.'); }
+  catch (e) { var er = new Error('Fără legătură cu serverul. Verifică internetul și încearcă din nou.'); er.retea = true; throw er; }
   var j; try { j = await r.json(); } catch (e) { throw new Error('Serverul a răspuns neașteptat. Încearcă din nou peste un minut.'); }
   if (!j.ok) {
     if (/^SESIUNE/.test(j.eroare || '')) { iesire(true); throw new Error('Sesiunea a expirat. Intră din nou.'); }
@@ -2002,7 +2002,7 @@ async function trimiteTC() {
     var atas = [];
     if (FT.fis.length) { atas = await TC.urca(FT.fis); FT.fis = []; $('frAtas').innerHTML = ''; }
     var spre = text + (atas.length ? '\n[Le-am urcat deja în Drive (TEG Finance › _Urcate din platformă): ' + atas.map(function (a) { return a.nume + ' ' + a.url; }).join('; ') + ']' : '');
-    var r = await api('asistent_trimite', Object.assign({ sid: TC.sid, text: spre, atasamente: atas.map(function (a) { return { nume: a.nume, mime: a.mime, date: a.date }; }) }, TC.arg));
+    var r = await apiCuReincercare('asistent_trimite', Object.assign({ sid: TC.sid, text: spre, cid: cidNou(), atasamente: atas.map(function (a) { return { nume: a.nume, mime: a.mime, date: a.date }; }) }, TC.arg));
     TC.sid = r.sid; $('tcText').value = ''; $('tcText').style.height = '';
     if (TC.arg && TC.arg.task) {   // v0.12.0: serverul pune taskul „în lucru” la primul mesaj; aici doar arătăm imediat
       var lt = taskLocal(TC.arg.task), ft = FT.t && FT.t.ID === TC.arg.task ? FT.t : null;
@@ -2018,14 +2018,15 @@ async function trimiteTC() {
 async function sondeazaTC() {
   clearTimeout(TC.timer);
   if (!TC.sid || !$('tcChat') || !$('drawer').classList.contains('deschis')) return;
-  var task = TC.task;
+  var task = TC.task, ciclu = TC.ciclu = (TC.ciclu || 0) + 1;
   try {
     var r = await api('asistent_progres', { sid: TC.sid, dupa: TC.dupa });
-    if (TC.task !== task) return;
+    if (TC.task !== task || TC.ciclu !== ciclu) return;
+    TC.erori = 0;
     adaugaEvenimente(TC, r);
     randeazaTC(!r.gata);
-    if (!r.gata) TC.timer = setTimeout(sondeazaTC, 2500);
-  } catch (e) { if ($('tcStare')) $('tcStare').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
+    if (r.gata) semnalRaspuns(); else TC.timer = setTimeout(sondeazaTC, 2500);
+  } catch (e) { if (TC.task !== task || TC.ciclu !== ciclu) return; TC.timer = reincearcaSondarea(TC, e, $('tcStare'), sondeazaTC); }
 }
 function adaugaEvenimente(st, r) {
   (r.evenimente || []).forEach(function (x) {
@@ -2963,29 +2964,62 @@ async function trimiteAs() {
   try {
     var atas = await citesteFisiere(AS.fis);
     var nou = !AS.sid;
-    var r = await api('asistent_trimite', { sid: AS.sid, text: text, atasamente: atas });
+    // v0.16.3: același cid la retrimitere = serverul nu-l dă de două ori lui Claudiu (legătura căzută la telefon blocat)
+    if (!AS.cid || AS.cidText !== text) { AS.cid = cidNou(); AS.cidText = text; }
+    var r = await apiCuReincercare('asistent_trimite', { sid: AS.sid, text: text, atasamente: atas, cid: AS.cid });
+    AS.cid = null;
     if (nou) { AS.sid = r.sid; AS.dupa = null; }
     AS.ev.tmp = { t: 'user.message', text: text }; if (AS.ordine.indexOf('tmp') < 0) AS.ordine.push('tmp');
     $('asText').value = ''; $('asText').style.height = ''; AS.fis = []; deseneazaAtas();
     randeazaChat(true);
     if (nou) api('asistent_istoric').then(afiseazaIstoric).catch(function () { });
     sondeaza();
-  } catch (e) { $('asStare').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
+  } catch (e) { $('asStare').innerHTML = '<span class="err">' + esc(e.retea ? 'Nu am putut trimite: fără legătură cu serverul. Apasă din nou Trimite când ai internet (mesajul nu se dublează).' : e.message) + '</span>'; }
   $('asTrimite').disabled = false;
 }
 async function deschideConv(sid) { clearTimeout(AS.timer); AS = { sid: sid, dupa: null, ev: {}, ordine: [], timer: null, fis: [] }; marcheazaConv(); $('asChat').innerHTML = '<div class="sk" style="height:16px;width:50%;margin:10px 0"></div><div class="sk" style="height:16px;width:70%"></div>'; sondeaza(); }
 async function sondeaza() {
   clearTimeout(AS.timer);
   if (!AS.sid || location.hash.slice(1) !== 'asistent') return;
-  var sid = AS.sid;
+  var sid = AS.sid, ciclu = AS.ciclu = (AS.ciclu || 0) + 1;
   try {
     var r = await api('asistent_progres', { sid: sid, dupa: AS.dupa });
-    if (AS.sid !== sid) return;
+    if (AS.sid !== sid || AS.ciclu !== ciclu) return;
+    AS.erori = 0;
     adaugaEvenimente(AS, r);
     randeazaChat(!r.gata);
-    if (!r.gata) AS.timer = setTimeout(sondeaza, 2500);
-  } catch (e) { if ($('asStare')) $('asStare').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
+    if (r.gata) semnalRaspuns(); else AS.timer = setTimeout(sondeaza, 2500);
+  } catch (e) {
+    // v0.16.3 (Sebastian 04.12.2026 10:52): o cădere de rețea (telefon blocat, aplicația în fundal) nu mai oprește urmărirea; Claudiu lucrează pe server și reluăm
+    if (AS.sid !== sid || AS.ciclu !== ciclu) return;
+    AS.timer = reincearcaSondarea(AS, e, $('asStare'), sondeaza);
+  }
 }
+// v0.16.3: reîncercare după o eroare la urmărirea răspunsului; întoarce timerul sau null când eroarea e definitivă
+function reincearcaSondarea(st, e, el, fn) {
+  st.erori = (st.erori || 0) + 1;
+  if (/ACCES REFUZAT|Sesiunea a expirat/.test(e.message) || (!e.retea && st.erori > 4)) { if (el) el.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; return null; }
+  if (el) el.innerHTML = '<span class="lucreaza"><span class="puncte"><i></i><i></i><i></i></span>' + (e.retea ? 'Legătura s-a întrerupt. Claudiu lucrează mai departe pe server; reiau singur.' : 'Reiau…') + '</span>';
+  return setTimeout(fn, Math.min(20000, 2500 * Math.pow(2, Math.min(st.erori, 3))));
+}
+function cidNou() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+// trimiterea: la o cădere de rețea mai încearcă o dată, cu același cid (serverul nu dublează mesajul)
+async function apiCuReincercare(act, date) {
+  try { return await api(act, date); }
+  catch (e) { if (!e.retea) throw e; await new Promise(function (z) { setTimeout(z, 2500); }); return await api(act, date); }
+}
+// răspunsul a venit cât pagina era în fundal: semn în titlul filei, scos la revenire
+function semnalRaspuns() { if (document.hidden && document.title.indexOf('● ') !== 0) document.title = '● ' + document.title; }
+// v0.16.3: la revenirea în pagină (deblocarea telefonului, înapoi în browser, internetul revenit) reluăm imediat urmărirea
+function reiaSondarea() {
+  if (document.hidden) return;
+  if (document.title.indexOf('● ') === 0) document.title = document.title.slice(2);
+  if (AS.sid && location.hash.slice(1) === 'asistent') sondeaza();
+  if (typeof TC !== 'undefined' && TC.sid && $('tcChat') && $('drawer') && $('drawer').classList.contains('deschis')) sondeazaTC();
+}
+document.addEventListener('visibilitychange', reiaSondarea);
+window.addEventListener('pageshow', reiaSondarea);
+window.addEventListener('online', reiaSondarea);
 function randeazaChat(lucreaza) {
   var c = $('asChat'); if (!c) return;
   $('asStop').hidden = !lucreaza;
