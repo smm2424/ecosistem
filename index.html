@@ -779,6 +779,8 @@ tfoot tr.tot td{background:var(--surface2);border-top-color:var(--line)}
 /* Contracte: platforma în cadru, pe toată înălțimea */
 main.pg-ctr{padding-bottom:12px;max-width:none}
 .ctr-cadru{margin:0 -6px}
+.opo-sus{display:flex;gap:6px;margin:0 0 10px}.opo-m{font:inherit;padding:7px 14px;min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}.opo-m.activ{background:#9BFF4F;color:#0F2418;border-color:transparent;font-weight:600}
+.opo-sus+.ctr-cadru iframe{height:calc(100vh - var(--top) - 64px);height:calc(100dvh - var(--top) - 64px)}
 .ctr-cadru iframe{display:block;width:100%;height:calc(100vh - var(--top) - 18px);height:calc(100dvh - var(--top) - 18px);border:0;background:transparent;border-radius:24px}
 @media (max-width:860px){.ctr-cadru{margin:0 -8px}.ctr-cadru iframe{height:calc(100dvh - 96px);border-radius:18px}}
 main{max-width:1560px}
@@ -1101,7 +1103,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.16.3';
+var VER = '0.18.0';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -1338,7 +1340,7 @@ var LINK_CONTRACTE = 'https://smm2424.github.io/oportunitati/contracte/';
 // Pauză până vineri 27.11.2026 17:30 (Sebastian, 26.11 15:32: „pauză de la contracte, dovezi și de clarificat”): se pornesc din aceste două steaguri
 var CONTRACTE_IN_ECO = true, DOVEZI_IMPR = true;
 var NAV = [
-  { gr: 'Lucru', s: 'lucru' }, { p: 'azi', t: 'Azi', i: 'azi' }, { p: 'taskuri', t: 'Taskuri', i: 'taskuri' }, { p: 'clarificat', t: 'De clarificat', i: 'clarificat' }, { p: 'asistent', t: 'Asistent Claudiu', i: 'asistent' },
+  { gr: 'Lucru', s: 'lucru' }, { p: 'azi', t: 'Azi', i: 'azi' }, { p: 'taskuri', t: 'Taskuri', i: 'taskuri' }, { p: 'clarificat', t: 'De clarificat', i: 'clarificat' }, { p: 'asistent', t: 'Asistent Claudiu', i: 'asistent' }, { p: 'oportunitati', t: 'Oportunități', i: 'stea', adm: true },
   { gr: 'Firme și acte', s: 'acte' }, { p: 'termene', t: 'Termene și expirări', i: 'termene' }, { p: 'firme', t: 'Firme', i: 'firme' }, { p: 'auto', t: 'Auto', i: 'masina' }, (CONTRACTE_IN_ECO ? { p: 'contracte', t: 'Contracte', i: 'contracte' } : { ext: LINK_CONTRACTE, t: 'Contracte', i: 'contracte' }),
   { gr: 'Bani', s: 'bani' }, { p: 'imprumuturi', t: 'Împrumuturi între firme', i: 'refa' }, { p: 'drepturi', t: 'Drepturi de autor', i: 'foaie' }, { p: 'contabilitate', t: 'Contabilitate', i: 'grafic' },
   { gr: 'Unelte', s: 'unelte' }, { p: 'linkuri', t: 'Link-uri utile', i: 'linkuri' }, { p: 'urca', t: 'Urcă document', i: 'urca' }, { p: 'bot', t: 'Bot WhatsApp', i: 'bot' },
@@ -1351,6 +1353,7 @@ function sectiunePagina(p) { var n = NAV.filter(function (x) { return x.p === p;
 function titluPagina(p) { var n = NAV.filter(function (x) { return x.p === p; })[0]; return n ? n.t : (PAGINI_EXTRA[p] || {}).t || ''; }
 function construiesteNav() {
   $('nav').innerHTML = NAV.map(function (n) {
+    if (n.adm && S.rol !== 'asociat') return '';   // v0.18.0: doar contul Admin
     if (n.gr) return '<div class="gr" data-s="' + n.s + '"><i></i>' + esc(n.gr) + '</div>';
     if (n.ext) return '<a href="' + esc(n.ext) + '" target="_blank" rel="noopener noreferrer" data-s="' + n.s + '">' + ic(n.i) + '<span>' + esc(n.t) + '</span><span class="ext" aria-label="se deschide în altă filă">' + ic('ext').replace('class="i"', 'class="i" style="width:14px;height:14px;color:var(--ink3)"') + '</span></a>';
     return '<a href="#' + n.p + '" data-p="' + n.p + '" data-s="' + n.s + '">' + ic(n.i) + '<span>' + esc(n.t) + '</span><span class="nr" id="nr_' + n.p + '" hidden></span></a>';
@@ -2577,6 +2580,17 @@ PAGINI.contracte = function (m) {
   if (!CONTRACTE_IN_ECO) return PAGINI.contracteRegistru(m);
   m.classList.add('pg-ctr');
   m.innerHTML = '<h1 class="sr">Contracte</h1><div class="ctr-cadru"><iframe id="ctrF" title="TEG Contracte" src="contracte.html" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>';
+};
+// ---------- Oportunități (v0.18.0; Sebastian 07.12.2026: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”) ----------
+// Dashboard-urile TEG Oportunități (licitații și finanțări): pagina și funcțiile sunt ale hub-ului; oportunitati.html le cere prin Ecosistem, doar în contul Admin.
+var OPO = { mod: 'lic' };
+PAGINI.oportunitati = function (m) {
+  m.classList.add('pg-ctr');
+  if (S.rol !== 'asociat') { m.innerHTML = '<div class="cap"><div><h1>Oportunități</h1><p>Licitațiile și finanțările sunt doar în contul Admin.</p></div></div>'; return; }
+  var b = function (mod, t) { return '<button type="button" role="tab" class="opo-m' + (OPO.mod === mod ? ' activ' : '') + '" aria-selected="' + (OPO.mod === mod) + '" data-m="' + mod + '">' + t + '</button>'; };
+  m.innerHTML = '<h1 class="sr">Oportunități</h1><div class="opo-sus" role="tablist">' + b('lic', 'Licitații') + b('fin', 'Finanțări') + '</div>' +
+    '<div class="ctr-cadru"><iframe id="opoF" title="TEG Oportunități" src="oportunitati.html?d=' + OPO.mod + '" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>';
+  m.querySelectorAll('.opo-m').forEach(function (x) { x.onclick = function () { if (OPO.mod !== x.dataset.m) { OPO.mod = x.dataset.m; PAGINI.oportunitati(m); } }; });
 };
 window.addEventListener('message', function (e) {
   if (e.origin !== location.origin || !e.data) return;

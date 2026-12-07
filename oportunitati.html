@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Oportunități - Ecosistem TEG</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<!--
+  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
+  Pagina asta nu are date și nu dublează nimic: cere prin Ecosistem (cu sesiunea Ecosistemului, doar contul Admin) pagina reală a dashboard-ului
+  TEG Oportunități (licitații sau finanțări, ?d=lic / ?d=fin) și o afișează aici; fiecare apel al ei (google.script.run: dashDate / dashDecizii)
+  merge prin Ecosistem la hub (v1.24), ca sebastian@teg.ro. Modelul: contracte.html.
+-->
+<style>
+html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.st{min-height:70vh;display:grid;place-items:center;text-align:center;padding:24px;color:#F1F7F2}
+.st p{margin:6px 0 0;color:#B3C4B8;max-width:46ch}
+.pct{display:inline-flex;gap:5px;margin-bottom:12px}.pct i{width:7px;height:7px;border-radius:50%;background:#9BFF4F;animation:p 1.2s infinite ease-in-out}.pct i:nth-child(2){animation-delay:.15s}.pct i:nth-child(3){animation-delay:.3s}
+@keyframes p{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pct i{animation:none}}
+</style>
+</head>
+<body>
+<div class="st" id="st"><div><span class="pct" aria-hidden="true"><i></i><i></i><i></i></span><br><b id="stb">Se deschid oportunitățile</b><p id="stp">Citesc dashboard-ul din TEG Oportunități.</p></div></div>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
+  var lum = false; try { lum = localStorage.getItem('eco_tema') === 'luminos'; } catch (e) { }
+  if (lum) document.getElementById('st').style.color = '#0F2418';
+  function stare(b, p) { document.getElementById('stb').textContent = b; document.getElementById('stp').textContent = p; var x = document.querySelector('.pct'); if (x) x.remove(); }
+  var S = null; try { S = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); } catch (e) { }
+  if (!S || !S.sesiune || !(S.exp > Date.now())) { stare('Intră mai întâi în Ecosistem', 'Oportunitățile se deschid cu contul Admin din ecosistem.teg.ro.'); return; }
+  if (S.rol && S.rol !== 'asociat') { stare('Doar în contul Admin', 'Licitațiile și finanțările sunt în contul Admin.'); return; }
+  var MOD = /[?&]d=fin\b/.test(location.search) ? 'fin' : 'lic';
+  function anuntaSesiune() { try { if (window.parent !== window) window.parent.postMessage({ ecoSesiune: 'expirata' }, location.origin); } catch (e) { } }
+  function cere(corp) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'opo', sesiune: S.sesiune }, corp)), credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) { if (/^SESIUNE/.test(j.eroare || '')) anuntaSesiune(); throw new Error(j.eroare || 'Eroare'); } return j; });
+  }
+  // datele pornesc imediat, în paralel cu pagina (ca la Contracte)
+  window.__ecoPre = { dashDate: cere({ fn: 'dashDate', args: [{ mod: MOD }] }).then(function (j) { return j.r; }) };
+  window.__ecoPre.dashDate.catch(function () { });
+  window.__ecoCheama = function (fn, a) {
+    var P = window.__ecoPre, a0 = a && a[0];
+    if (fn === 'dashDate' && P && P.dashDate && !(a0 && (a0 === true || a0.fresh))) { var p = P.dashDate; delete P.dashDate; return p; }
+    return cere({ fn: fn, args: a }).then(function (j) { return j.r; });
+  };
+  // pagina dashboard-ului (fișierul app al hub-ului) se ține minte în browser; se cere din nou doar când hub-ul are altă versiune
+  var KEY = 'eco_opo_pagina_' + MOD + '_' + (S.id || 'u'), C = null;
+  try { C = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
+  function cerePagina(v) {
+    return cere({ op: 'pagina', mod: MOD, v: v || '' }).then(function (j) {
+      if (!j.acelasi && j.html) { try { localStorage.setItem(KEY, JSON.stringify({ v: j.versiune, html: j.html, t: Date.now() })); } catch (e) { } }
+      return j;
+    });
+  }
+  function porneste(html) {
+    var shim = '<script>(function(){"use strict";' +
+      'function cheama(fn,a){return window.__ecoCheama?window.__ecoCheama(fn,a):Promise.reject(new Error("fără legătură"));}' +
+      'function run(ok,ko){return new Proxy({},{get:function(t,k){if(typeof k!=="string")return undefined;if(k==="withSuccessHandler")return function(f){return run(f,ko);};' +
+      'if(k==="withFailureHandler")return function(f){return run(ok,f);};if(k==="withUserObject")return function(){return run(ok,ko);};' +
+      'return function(){var a=Array.prototype.slice.call(arguments);cheama(k,a).then(function(r){if(ok)ok(r);},function(e){if(ko)ko(e);});};}});}' +
+      'window.google={script:{get run(){return run(null,null);},host:{close:function(){},setHeight:function(){}}}};})();<\/script>';
+    var h = String(html || '').replace('<base target="_top">', '<base target="_blank">');
+    if (h.indexOf('<head>') < 0) throw new Error('pagina dashboard-ului nu are forma așteptată');
+    h = h.replace('<head>', '<head>' + shim);
+    document.open(); document.write(h); document.close();
+  }
+  if (C && C.html && Date.now() - (C.t || 0) < 14 * 864e5) {
+    var dinMemorie = function () { setTimeout(function () { try { porneste(C.html); } catch (e) { stare('Oportunitățile nu s-au deschis', String(e && e.message || e)); } }, 0); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dinMemorie); else dinMemorie();
+    cerePagina(C.v).catch(function () { });   // în fundal: dacă hub-ul are altă versiune, o ține minte pentru data viitoare
+  } else {
+    cerePagina('').then(function (j) { porneste(j.html); }).catch(function (e) { stare('Oportunitățile nu s-au deschis', String(e && e.message || e)); });
+  }
+})();
+</script>
+</body>
+</html>
