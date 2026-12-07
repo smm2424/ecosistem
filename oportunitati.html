@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <!--
-  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
+  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; v0.18.1: ?id= deschide direct oportunitatea; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
   Pagina asta nu are date și nu dublează nimic: cere prin Ecosistem (cu sesiunea Ecosistemului, doar contul Admin) pagina reală a dashboard-ului
   TEG Oportunități (licitații sau finanțări, ?d=lic / ?d=fin) și o afișează aici; fiecare apel al ei (google.script.run: dashDate / dashDecizii)
   merge prin Ecosistem la hub (v1.24), ca sebastian@teg.ro. Modelul: contracte.html.
@@ -36,6 +36,9 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   if (!S || !S.sesiune || !(S.exp > Date.now())) { stare('Intră mai întâi în Ecosistem', 'Oportunitățile se deschid cu contul Admin din ecosistem.teg.ro.'); return; }
   if (S.rol && S.rol !== 'asociat') { stare('Doar în contul Admin', 'Licitațiile și finanțările sunt în contul Admin.'); return; }
   var MOD = /[?&]d=fin\b/.test(location.search) ? 'fin' : 'lic';
+  // v0.18.1: ?id=<S:…|W:…|F:…|O-00000> deschide direct oportunitatea (legătura din mailul zilnic), ca window.DEEP_K din hub
+  var ID = ''; try { var mI = /[?&]id=([^&#]+)/.exec(location.search); ID = mI ? decodeURIComponent(mI[1]).slice(0, 120) : ''; } catch (e) { ID = ''; }
+  if (!/^[A-Za-z0-9:_.\-]+$/.test(ID)) ID = '';
   function anuntaSesiune() { try { if (window.parent !== window) window.parent.postMessage({ ecoSesiune: 'expirata' }, location.origin); } catch (e) { } }
   function cere(corp) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'opo', sesiune: S.sesiune }, corp)), credentials: 'omit', redirect: 'follow' })
@@ -65,7 +68,8 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
       'function run(ok,ko){return new Proxy({},{get:function(t,k){if(typeof k!=="string")return undefined;if(k==="withSuccessHandler")return function(f){return run(f,ko);};' +
       'if(k==="withFailureHandler")return function(f){return run(ok,f);};if(k==="withUserObject")return function(){return run(ok,ko);};' +
       'return function(){var a=Array.prototype.slice.call(arguments);cheama(k,a).then(function(r){if(ok)ok(r);},function(e){if(ko)ko(e);});};}});}' +
-      'window.google={script:{get run(){return run(null,null);},host:{close:function(){},setHeight:function(){}}}};})();<\/script>';
+      'window.google={script:{get run(){return run(null,null);},host:{close:function(){},setHeight:function(){}}}};' +
+      (ID ? 'window.DEEP_K=' + JSON.stringify(ID).replace(/</g, '\\u003c') + ';' : '') + '})();<\/script>';
     var h = String(html || '').replace('<base target="_top">', '<base target="_blank">');
     if (h.indexOf('<head>') < 0) throw new Error('pagina dashboard-ului nu are forma așteptată');
     h = h.replace('<head>', '<head>' + shim);
