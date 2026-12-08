@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <!--
-  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; v0.18.1: ?id= deschide direct oportunitatea; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
+  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; v0.18.1: ?id= deschide direct oportunitatea; v0.19.0: tema și forma Ecosistemului peste dashboard, datele din memorie la deschidere; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
   Pagina asta nu are date și nu dublează nimic: cere prin Ecosistem (cu sesiunea Ecosistemului, doar contul Admin) pagina reală a dashboard-ului
   TEG Oportunități (licitații sau finanțări, ?d=lic / ?d=fin) și o afișează aici; fiecare apel al ei (google.script.run: dashDate / dashDecizii)
   merge prin Ecosistem la hub (v1.24), ca sebastian@teg.ro. Modelul: contracte.html.
@@ -39,6 +39,10 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   // v0.18.1: ?id=<S:…|W:…|F:…|O-00000> deschide direct oportunitatea (legătura din mailul zilnic), ca window.DEEP_K din hub
   var ID = ''; try { var mI = /[?&]id=([^&#]+)/.exec(location.search); ID = mI ? decodeURIComponent(mI[1]).slice(0, 120) : ''; } catch (e) { ID = ''; }
   if (!/^[A-Za-z0-9:_.\-]+$/.test(ID)) ID = '';
+  var TEMA_CSS = '\n/* v0.19.0 (08.12.2026, Sebastian: „frumos integrat direct ... designul pe culorile și stilul platformei”): tema Ecosistemului peste dashboard-ul hub-ului */\n:root[data-eco]{--r3:18px;--r2:12px;--page:transparent;--rail:transparent;--shadow:none}\n:root[data-eco="noapte"]{color-scheme:dark;--surface:#121C16;--surface-2:#16221B;--surface-3:#1C2A21;--ink:#E3ECE5;--ink-2:#A3B5A8;--muted:#73867A;--grid:#1C2A21;--border:#243429;--border-2:#2E4134;\n --accent:#45C46B;--accent-2:#6BDA89;--accent-ink:#6BDA89;--accent-soft:rgba(69,196,107,.14);--on-accent:#06120A;--good:#45C46B;--good-ink:#6BDA89;--warn:#F2C14E;--warn-ink:#F2C14E;--crit:#FF8A5C;--sky:#7DB7E8;--bar:#45C46B;\n --k-noi:#9BFF4F;--k-mod:#7DB7E8;--k-sav:#6BDA89;--k-term:#F2C14E;--map-land:#16221B;--map-line:#243429;--map-nb:#0E1712;--map-lbl:#73867A;--map-city:#A3B5A8}\n:root[data-eco="zi"]{color-scheme:light;--surface:#FFFFFF;--surface-2:#F4F7F3;--surface-3:#E4EAE3;--ink:#14231A;--ink-2:#4E5F54;--muted:#7A8A7F;--grid:#E6ECE5;--border:#D5DDD4;--border-2:#C6D1C5;\n --accent:#17773A;--accent-2:#0F5E2C;--accent-ink:#0F5E2C;--accent-soft:rgba(23,119,58,.10);--on-accent:#FFFFFF;--good:#17773A;--good-ink:#0F5E2C;--warn:#9A6700;--warn-ink:#9A6700;--crit:#B23A10;--sky:#0A4A7C;--bar:#17773A;\n --k-noi:#17773A;--k-mod:#0A4A7C;--k-sav:#0F5E2C;--k-term:#9A6700;--map-land:#E4EAE3;--map-line:#FFFFFF;--map-nb:#F4F7F3;--map-lbl:#7A8A7F;--map-city:#4E5F54}\n:root[data-eco] body{background:transparent;font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14.5px}\n:root[data-eco] .app{display:block;min-height:0}\n:root[data-eco] .nav{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;align-items:center;gap:8px;padding:2px 4px 12px;border:0;background:transparent;overflow:visible;backdrop-filter:none}\n:root[data-eco] .logo,:root[data-eco] #btnTheme,:root[data-eco] .nav-foot .status,:root[data-eco] #modbar{display:none!important}\n:root[data-eco] #tabs{flex-direction:row;flex:1;min-width:0;gap:6px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}\n:root[data-eco] #tabs::-webkit-scrollbar{display:none}\n:root[data-eco] #tabs button,:root[data-eco] #tabs .mic{flex:0 0 auto;flex-direction:row;gap:7px;min-width:0;padding:7px 14px;min-height:36px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:500;white-space:nowrap}\n:root[data-eco] #tabs button svg.i{width:16px;height:16px}\n:root[data-eco] #tabs button:hover{border-color:var(--accent);background:var(--surface)}\n:root[data-eco] #tabs button[aria-selected="true"]{background:#9BFF4F;color:#0F2418;border-color:transparent;font-weight:600}\n:root[data-eco] #tabs button[aria-selected="true"]::before{display:none}\n:root[data-eco] #tabs .cnt{position:static;margin-left:2px;background:var(--surface-3);color:var(--ink-2)}\n:root[data-eco] #tabs button[aria-selected="true"] .cnt{background:#0F2418;color:#9BFF4F}\n:root[data-eco] #tabs .sec{display:none}\n:root[data-eco] .nav-foot{margin:0;padding:0;flex-direction:row}\n:root[data-eco] .ibtn{width:36px;height:36px;border-radius:999px;border-color:var(--border);background:var(--surface)}\n:root[data-eco] .mainw{display:block}\n:root[data-eco] main{padding:4px 4px 40px}\n:root[data-eco] .card,:root[data-eco] .kpi,:root[data-eco] .dcard{border-radius:18px;border-color:var(--border);background:var(--surface);box-shadow:none}\n:root[data-eco] .altb,:root[data-eco] .chip{border-radius:999px}\n:root[data-eco] .altb.on{background:#9BFF4F;border-color:transparent;color:#0F2418}\n:root[data-eco] .btn,:root[data-eco] button.btn{border-radius:999px}\n:root[data-eco] input[type=search],:root[data-eco] select,:root[data-eco] .search{border-radius:999px}\n:root[data-eco] #pinScreen{min-height:70vh;background:transparent}\n:root[data-eco] #pinScreen .card{background:transparent;border:0;box-shadow:none;text-align:center}\n:root[data-eco] #pinScreen .plogo,:root[data-eco] #pinScreen .note{display:none}\n:root[data-eco] #pinErr{color:var(--ink-2);font-weight:600}\n';
+  function temaEco() { var t = ''; try { t = window.parent !== window ? window.parent.document.documentElement.getAttribute('data-tema') || '' : ''; } catch (e) { } if (!t) { try { t = localStorage.getItem('eco_tema') === 'luminos' ? 'luminos' : 'intunecat'; } catch (e) { t = 'intunecat'; } } return t === 'intunecat' ? 'noapte' : 'zi'; }
+  // tema urmează Ecosistemul și când o schimbi acolo
+  try { if (window.parent !== window) new MutationObserver(function () { var t = temaEco(); if (document.documentElement.getAttribute('data-eco') !== t) { document.documentElement.setAttribute('data-eco', t); try { localStorage.setItem('tegLicTema2', t === 'zi' ? 'light' : 'dark'); } catch (e) { } try { if (typeof window.aplicaTema === 'function') window.aplicaTema(); if (window.D && typeof window.randeaza === 'function') window.randeaza(); } catch (e) { } } }).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['data-tema'] }); } catch (e) { }
   function anuntaSesiune() { try { if (window.parent !== window) window.parent.postMessage({ ecoSesiune: 'expirata' }, location.origin); } catch (e) { } }
   function cere(corp) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'opo', sesiune: S.sesiune }, corp)), credentials: 'omit', redirect: 'follow' })
@@ -48,10 +52,21 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   // datele pornesc imediat, în paralel cu pagina (ca la Contracte)
   window.__ecoPre = { dashDate: cere({ fn: 'dashDate', args: [{ mod: MOD }] }).then(function (j) { return j.r; }) };
   window.__ecoPre.dashDate.catch(function () { });
+  // v0.19.0: ultimele date se țin minte în browser; tabul se deschide imediat din ele, iar cele proaspete le înlocuiesc când sosesc
+  var KD = 'eco_opo_date_' + MOD + '_' + (S.id || 'u'), CD = null, NOU = null;
+  try { CD = JSON.parse(localStorage.getItem(KD) || 'null'); } catch (e) { }
+  function tine(r) { try { localStorage.setItem(KD, JSON.stringify({ t: Date.now(), s: typeof r === 'string' ? r : JSON.stringify(r) })); } catch (e) { } }
+  window.__ecoPre.dashDate.then(function (r) {
+    var s = typeof r === 'string' ? r : JSON.stringify(r); tine(r);
+    if (CD && CD.s !== s) { NOU = s; setTimeout(function () { try { if (typeof window.porneste === 'function') window.porneste(false); } catch (e) { } }, 50); }
+  }, function () { });
   window.__ecoCheama = function (fn, a) {
-    var P = window.__ecoPre, a0 = a && a[0];
-    if (fn === 'dashDate' && P && P.dashDate && !(a0 && (a0 === true || a0.fresh))) { var p = P.dashDate; delete P.dashDate; return p; }
-    return cere({ fn: fn, args: a }).then(function (j) { return j.r; });
+    var P = window.__ecoPre, a0 = a && a[0], proaspat = a0 && (a0 === true || a0.fresh);
+    if (fn === 'dashDate' && !proaspat) {
+      if (NOU) { var n = NOU; NOU = null; return Promise.resolve(n); }
+      if (P && P.dashDate) { var p = P.dashDate; delete P.dashDate; if (CD && CD.s && Date.now() - (CD.t || 0) < 12 * 3600e3) { p.catch(function () { }); return Promise.resolve(CD.s); } return p; }
+    }
+    return cere({ fn: fn, args: a }).then(function (j) { if (fn === 'dashDate') tine(j.r); return j.r; });
   };
   // pagina dashboard-ului (fișierul app al hub-ului) se ține minte în browser; se cere din nou doar când hub-ul are altă versiune
   var KEY = 'eco_opo_pagina_' + MOD + '_' + (S.id || 'u'), C = null;
@@ -69,10 +84,13 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
       'if(k==="withFailureHandler")return function(f){return run(ok,f);};if(k==="withUserObject")return function(){return run(ok,ko);};' +
       'return function(){var a=Array.prototype.slice.call(arguments);cheama(k,a).then(function(r){if(ok)ok(r);},function(e){if(ko)ko(e);});};}});}' +
       'window.google={script:{get run(){return run(null,null);},host:{close:function(){},setHeight:function(){}}}};' +
-      (ID ? 'window.DEEP_K=' + JSON.stringify(ID).replace(/</g, '\\u003c') + ';' : '') + '})();<\/script>';
+      (ID ? 'window.DEEP_K=' + JSON.stringify(ID).replace(/</g, '\\u003c') + ';' : '') +
+      'var t=' + JSON.stringify(temaEco()) + ';document.documentElement.setAttribute("data-eco",t);try{localStorage.setItem("tegLicTema2",t==="zi"?"light":"dark");}catch(e){}' +
+      '})();<\/script>';
     var h = String(html || '').replace('<base target="_top">', '<base target="_blank">');
     if (h.indexOf('<head>') < 0) throw new Error('pagina dashboard-ului nu are forma așteptată');
     h = h.replace('<head>', '<head>' + shim);
+    var iT = h.lastIndexOf('</head>'); if (iT > 0) h = h.slice(0, iT) + '<style id="eco-tema">' + TEMA_CSS + '</style>' + h.slice(iT);
     document.open(); document.write(h); document.close();
   }
   if (C && C.html && Date.now() - (C.t || 0) < 14 * 864e5) {
