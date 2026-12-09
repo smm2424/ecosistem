@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YCtYXh4fKBg1w8xWVCvzK77FFMDW/1JPE+Eez82z5EI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CWk9GHDTMluhO5Kd2jPdCaDiVitGTUS87GPt4eFzbLc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1103,7 +1103,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.19.3';
+var VER = '0.19.4';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -2596,6 +2596,15 @@ function opoDinAdresa() {
 PAGINI.oportunitati = function (m) {
   m.classList.add('pg-ctr');
   if (S.rol !== 'asociat') { m.innerHTML = '<div class="cap"><div><h1>Oportunități</h1><p>Licitațiile și finanțările sunt doar în contul Admin.</p></div></div>'; return; }
+  // v0.19.4 (Sebastian 09.12.2026: butonul „Caiet de sarcini” din mailul zilnic): ?caiet=adv-<id SEAP> → serverul ia documentul din SEAP, îl pune în Drive și îl deschidem de acolo
+  var mC = /[?&]caiet=(adv-\d{6,12})(?=&|#|$)/.exec(location.search);
+  if (mC) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
+    m.innerHTML = '<div class="cap"><div><h1>Caietul de sarcini</h1><p id="caietSt">Îl iau din SEAP și îl pun în Drive, câteva secunde…</p></div></div>';
+    api('caiet', { ref: mC[1] }).then(function (r) { if (!r.direct && $('caietSt')) $('caietSt').textContent = 'Deschid anunțul din SEAP (' + (r.motiv || 'fără document') + ')…'; location.replace(r.url); })
+      .catch(function (e) { if ($('caietSt')) $('caietSt').textContent = e.message; });
+    return;
+  }
   opoDinAdresa(); var idL = OPO.id, actL = OPO.act; OPO.id = ''; OPO.act = '';
   var b = function (mod, t) { return '<button type="button" role="tab" class="opo-m' + (OPO.mod === mod ? ' activ' : '') + '" aria-selected="' + (OPO.mod === mod) + '" data-m="' + mod + '">' + t + '</button>'; };
   m.innerHTML = '<h1 class="sr">Oportunități</h1><div class="opo-sus" role="tablist">' + b('lic', 'Licitații') + b('fin', 'Finanțări') + '</div>' +
@@ -3265,7 +3274,7 @@ function deschideConvDinPaleta(sid) {   // v0.19.3
   try { if (sessionStorage.getItem('eco_ver_inc') === VER) return; } catch (e) { }
   fetch(location.pathname + '?_v=' + Date.now(), { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = /var VER = '([^']+)'/.exec(t);
-    if (m && m[1] !== VER) { try { if (sessionStorage.getItem('eco_ver_inc') === m[1]) return; sessionStorage.setItem('eco_ver_inc', m[1]); } catch (e) { } location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.search.replace(/^[?]/, '').split('&').filter(function (x) { return /^(d|id|a)=/.test(x); }).map(function (x) { return '&' + x; }).join('') + location.hash); }
+    if (m && m[1] !== VER) { try { if (sessionStorage.getItem('eco_ver_inc') === m[1]) return; sessionStorage.setItem('eco_ver_inc', m[1]); } catch (e) { } location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.search.replace(/^[?]/, '').split('&').filter(function (x) { return /^(d|id|a|caiet)=/.test(x); }).map(function (x) { return '&' + x; }).join('') + location.hash); }
   }).catch(function () { });
 })();
 // ---------- pornire ----------
