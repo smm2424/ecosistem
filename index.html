@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tByTJMQdAFVJj5WYXuvzPNRF1zyU7ObpUCEsaPBRgH0='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YCtYXh4fKBg1w8xWVCvzK77FFMDW/1JPE+Eez82z5EI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1103,7 +1103,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.19.2';
+var VER = '0.19.3';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -2953,7 +2953,8 @@ var SUGESTII = {
 PAGINI.asistent = async function (m) {
   clearTimeout(AS.timer);
   m.innerHTML = '<div class="cap" style="margin-bottom:16px"><div><h1>Asistent Claudiu</h1><p>' + (S.rol === 'asociat' ? 'Vede tot ecosistemul.' : 'Vede TEG Finance, TEG Public Funding și documentele primite pe nume.') + ' Face Excel-uri (ca foi Google), PDF-uri și rapoarte și primește atașamente.</p></div></div>' +
-    '<div class="as"><div class="panou as-ist"><div style="padding:10px"><button class="btn sec" id="asNou" style="width:100%;justify-content:center">' + ic('plus') + 'Conversație nouă</button></div><div class="lst" id="asIst"><div class="sk" style="height:40px;margin:6px"></div></div><div class="cost" id="asCost" hidden></div></div>' +
+    '<div class="as"><div class="panou as-ist"><div style="padding:10px"><button class="btn sec" id="asNou" style="width:100%;justify-content:center">' + ic('plus') + 'Conversație nouă</button>' +
+    '<input id="asCauta" type="search" placeholder="Caută în conversații" aria-label="Caută în conversațiile cu Claudiu" autocomplete="off" style="width:100%;margin-top:8px"></div><div class="lst" id="asIst"><div class="sk" style="height:40px;margin:6px"></div></div><div class="cost" id="asCost" hidden></div></div>' +
     '<div class="panou as-main"><div class="as-chat" id="asChat"></div><p id="asStare" style="padding:0 28px 8px"></p>' +
     '<div class="compune"><textarea id="asText" rows="2" placeholder="Scrie ce ai nevoie" aria-label="Mesaj pentru Claudiu"></textarea><div id="asAtas" style="display:flex;gap:6px;flex-wrap:wrap;padding:0 10px"></div><div class="bara"><label class="btn ghost mic" for="asFis" style="margin:0" title="Atașează fișiere">' + ic('clips') + 'Atașează</label><input type="file" id="asFis" class="sr" multiple><span class="mic-t">Ctrl + Enter trimite</span><div class="sp"></div><button class="btn ghost mic" id="asStop" hidden>' + ic('stop') + 'Oprește</button><button class="btn mic" id="asTrimite">' + ic('trimite') + 'Trimite</button></div></div></div></div>';
   $('asNou').onclick = function () { clearTimeout(AS.timer); AS = { sid: null, dupa: null, ev: {}, ordine: [], timer: null, fis: [] }; randeazaChat(); marcheazaConv(); $('asText').focus(); };
@@ -2970,9 +2971,17 @@ PAGINI.asistent = async function (m) {
   if (AS.sid) sondeaza();
   try { var ist = await api('asistent_istoric'); afiseazaIstoric(ist); } catch (e) { $('asIst').innerHTML = '<p class="mic-t" style="padding:10px">' + esc(e.message) + '</p>'; }
 };
+// v0.19.3 (Sebastian 09.12.2026: „fă tot”, după „Tamara … nu găsește la search” conversația despre Dedeman): toate conversațiile (nu doar ultimele 30),
+// cu căutare în titlu, în ID-ul taskului și în textul mesajelor trimise lui Claudiu
+var AS_IST = null;
 function afiseazaIstoric(ist) {
   if (!$('asIst')) return;
-  $('asIst').innerHTML = ist.istoric.length ? ist.istoric.map(function (x) { return '<button type="button" data-sid="' + esc(x.sid) + '"><b>' + esc(x.titlu) + '</b><span>' + esc(x.la) + '</span></button>'; }).join('') : '<p class="mic-t" style="padding:10px">Conversațiile tale apar aici.</p>';
+  AS_IST = ist;
+  var q = $('asCauta') ? $('asCauta').value.trim() : '';
+  if ($('asCauta') && !$('asCauta').oninput) $('asCauta').oninput = function () { afiseazaIstoric(AS_IST); };
+  var l = ist.istoric.filter(function (x) { return !q || filtreazaText(q, x.titlu + ' ' + (x.task || '') + ' ' + (x.text || '')); });
+  $('asIst').innerHTML = l.length ? l.map(function (x) { return '<button type="button" data-sid="' + esc(x.sid) + '"><b>' + esc(x.titlu) + '</b><span>' + esc(x.la) + (x.n > 1 ? ' · ' + esc(x.n) + ' mesaje' : '') + '</span></button>'; }).join('')
+    : '<p class="mic-t" style="padding:10px">' + (q ? 'Nicio conversație cu „' + esc(q) + '”. Caută după un cuvânt din mesajul tău sau după ID-ul taskului.' : 'Conversațiile tale apar aici.') + '</p>';
   $('asIst').querySelectorAll('[data-sid]').forEach(function (b) { b.onclick = function () { deschideConv(b.dataset.sid); }; });
   marcheazaConv();
   if (ist.plafon) { var p = Math.min(100, Math.round(100 * ist.cost_luna / ist.plafon)); $('asCost').hidden = false; $('asCost').innerHTML = 'Consum luna asta: ' + esc(ist.cost_luna) + ' $ din ' + esc(ist.plafon) + ' $<div class="bara-c"><i style="width:' + p + '%"></i></div>'; }
@@ -3000,6 +3009,7 @@ async function trimiteAs() {
     $('asText').value = ''; $('asText').style.height = ''; AS.fis = []; deseneazaAtas();
     randeazaChat(true);
     if (nou) api('asistent_istoric').then(afiseazaIstoric).catch(function () { });
+    if (r.in_coada) toast('Claudiu termină pasul de acum; mesajul tău pleacă imediat după, nu trebuie retrimis.');   // v0.19.3
     sondeaza();
   } catch (e) { $('asStare').innerHTML = '<span class="err">' + esc(e.retea ? 'Nu am putut trimite: fără legătură cu serverul. Apasă din nou Trimite când ai internet (mesajul nu se dublează).' : e.message) + '</span>'; }
   $('asTrimite').disabled = false;
@@ -3224,10 +3234,14 @@ function deschidePaleta() {
   if (S.rol === 'asociat') pagini.push({ g: 'Pagini', t: 'Conversațiile botului', i: 'bot', f: function () { location.hash = 'botconv'; } });
   pagini.push({ g: 'Pagini', t: 'Contracte (platforma TEG Contracte)', i: 'contracte', f: function () { window.open(LINK_CONTRACTE, '_blank', 'noopener'); } });
   var taskuri = tk.map(function (t) { return { g: 'Taskuri', t: t.Titlu, s: t.ID, i: 'taskuri', f: function () { deschideTask(t.ID); } }; });
+  // v0.19.3: și conversațiile cu Claudiu (titlu, task, textul mesajelor)
+  var conv = [], incarcaConv = function (ist) { conv = (ist.istoric || []).map(function (x) { return { g: 'Conversații cu Claudiu', t: x.titlu, s: x.la, z: x.titlu + ' ' + (x.task || '') + ' ' + (x.text || ''), i: 'asistent', f: function () { deschideConvDinPaleta(x.sid); } }; }); if ($('palQ') && $('palQ').value) des(); };
+  if (AS_IST) incarcaConv(AS_IST); else api('asistent_istoric').then(function (ist) { AS_IST = ist; incarcaConv(ist); }).catch(function () { });
   var sel = 0, rez = [];
   var des = function () {
     var q = $('palQ').value;
-    rez = pagini.concat(actiuni).filter(function (x) { return filtreazaText(q, x.t); }).concat(q ? taskuri.filter(function (x) { return filtreazaText(q, x.t + ' ' + x.s); }).slice(0, 8) : []);
+    rez = pagini.concat(actiuni).filter(function (x) { return filtreazaText(q, x.t); }).concat(q ? taskuri.filter(function (x) { return filtreazaText(q, x.t + ' ' + x.s); }).slice(0, 8) : [])
+      .concat(q ? conv.filter(function (x) { return filtreazaText(q, x.z); }).slice(0, 8) : []);
     sel = Math.min(sel, Math.max(0, rez.length - 1));
     var g = '', h = '';
     rez.forEach(function (x, k) { if (x.g !== g) { g = x.g; h += '<div class="gr">' + esc(g) + '</div>'; } h += '<button type="button" data-k="' + k + '" class="' + (k === sel ? 'sel' : '') + '">' + ic(x.i) + '<span>' + esc(x.t) + '</span>' + (x.s ? '<span class="s">' + esc(x.s) + '</span>' : '') + '</button>'; });
@@ -3241,13 +3255,17 @@ function deschidePaleta() {
   des(); $('palQ').focus();
 }
 function inchidePaleta() { var p = $('paleta'); if (p) p.remove(); }
+function deschideConvDinPaleta(sid) {   // v0.19.3
+  if (location.hash.slice(1) === 'asistent' && $('asChat')) { deschideConv(sid); return; }
+  clearTimeout(AS.timer); AS = { sid: sid, dupa: null, ev: {}, ordine: [], timer: null, fis: [] }; location.hash = 'asistent';
+}
 
 // ---------- versiunea nouă: dacă pe server e alta decât cea din memoria browserului, pagina se reîncarcă o dată ----------
 (function () {
   try { if (sessionStorage.getItem('eco_ver_inc') === VER) return; } catch (e) { }
   fetch(location.pathname + '?_v=' + Date.now(), { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = /var VER = '([^']+)'/.exec(t);
-    if (m && m[1] !== VER) { try { if (sessionStorage.getItem('eco_ver_inc') === m[1]) return; sessionStorage.setItem('eco_ver_inc', m[1]); } catch (e) { } location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.search.replace(/^[?]/, '').split('&').filter(function (x) { return /^(d|id)=/.test(x); }).map(function (x) { return '&' + x; }).join('') + location.hash); }
+    if (m && m[1] !== VER) { try { if (sessionStorage.getItem('eco_ver_inc') === m[1]) return; sessionStorage.setItem('eco_ver_inc', m[1]); } catch (e) { } location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.search.replace(/^[?]/, '').split('&').filter(function (x) { return /^(d|id|a)=/.test(x); }).map(function (x) { return '&' + x; }).join('') + location.hash); }
   }).catch(function () { });
 })();
 // ---------- pornire ----------
