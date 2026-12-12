@@ -172,7 +172,8 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   if (C && C.html && Date.now() - (C.t || 0) < 14 * 864e5) {
     var dinMemorie = function () { setTimeout(function () { try { porneste(C.html); } catch (e) { stare('Oportunitățile nu s-au deschis', String(e && e.message || e)); } }, 0); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dinMemorie); else dinMemorie();
-    cerePagina(C.v).catch(function () { });   // în fundal: dacă hub-ul are altă versiune, o ține minte pentru data viitoare
+    // 0.20.1 (12.12.2026, Sebastian: „nu văd butonul”): dacă hub-ul are altă versiune, o afișează imediat (nu doar data viitoare)
+    cerePagina(C.v).then(function (j) { if (j && !j.acelasi && j.html) { try { porneste(j.html); } catch (e) { } } }).catch(function () { });
   } else {
     cerePagina('').then(function (j) { porneste(j.html); }).catch(function (e) { stare('Oportunitățile nu s-au deschis', String(e && e.message || e)); });
   }
