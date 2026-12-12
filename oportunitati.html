@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <!--
-  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; v0.18.1: ?id= deschide direct oportunitatea; v0.19.0: tema și forma Ecosistemului peste dashboard, datele din memorie la deschidere; v0.19.1: clic pe orice rând deschide detaliile complete, panoul de detalii are fundal; v0.19.2: &a=oferta (butonul „Scrie oferta” din mail) deschide caseta „Pregătirea ofertei” cu întrebarea de confirmare; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
+  Oportunități în Ecosistemul TEG (v0.18.0, 07.12.2026; v0.18.1: ?id= deschide direct oportunitatea; v0.19.0: tema și forma Ecosistemului peste dashboard, datele din memorie la deschidere; v0.20.0 (12.12.2026): lista ușoară a hub-ului v2.0, datele în IndexedDB, detaliile la cerere; v0.19.1: clic pe orice rând deschide detaliile complete, panoul de detalii are fundal; v0.19.2: &a=oferta (butonul „Scrie oferta” din mail) deschide caseta „Pregătirea ofertei” cu întrebarea de confirmare; Sebastian: „mutare completă pe contul de admin (nu mai trebuie loginuri, e ok să fie inclus în admin ca tab nou)”).
   Pagina asta nu are date și nu dublează nimic: cere prin Ecosistem (cu sesiunea Ecosistemului, doar contul Admin) pagina reală a dashboard-ului
   TEG Oportunități (licitații sau finanțări, ?d=lic / ?d=fin) și o afișează aici; fiecare apel al ei (google.script.run: dashDate / dashDecizii)
   merge prin Ecosistem la hub (v1.24), ca sebastian@teg.ro. Modelul: contracte.html.
@@ -111,22 +111,36 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) { if (/^SESIUNE/.test(j.eroare || '')) anuntaSesiune(); throw new Error(j.eroare || 'Eroare'); } return j; });
   }
-  // datele pornesc imediat, în paralel cu pagina (ca la Contracte)
-  window.__ecoPre = { dashDate: cere({ fn: 'dashDate', args: [{ mod: MOD }] }).then(function (j) { return j.r; }) };
+  // datele pornesc imediat, în paralel cu pagina (ca la Contracte). v0.20.0: lista ușoară a hub-ului v2.0 (lite)
+  window.__ecoPre = { dashDate: cere({ fn: 'dashDate', args: [{ mod: MOD, lite: true }] }).then(function (j) { return j.r; }) };
   window.__ecoPre.dashDate.catch(function () { });
-  // v0.19.0: ultimele date se țin minte în browser; tabul se deschide imediat din ele, iar cele proaspete le înlocuiesc când sosesc
-  var KD = 'eco_opo_date_' + MOD + '_' + (S.id || 'u'), CD = null, NOU = null;
-  try { CD = JSON.parse(localStorage.getItem(KD) || 'null'); } catch (e) { }
-  function tine(r) { try { localStorage.setItem(KD, JSON.stringify({ t: Date.now(), s: typeof r === 'string' ? r : JSON.stringify(r) })); } catch (e) { } }
+  // v0.20.0 (12.12.2026): ultimele date stau în IndexedDB (localStorage avea ~5 MB și datele de 6-11 MB nu încăpeau, deci tabul aștepta de fiecare dată);
+  // tabul se deschide imediat din ele, iar cele proaspete le înlocuiesc când sosesc
+  var KD = 'eco_opo_date_' + MOD + '_' + (S.id || 'u'), NOU = null, FOLOSIT = false;
+  try { localStorage.removeItem(KD); } catch (e) { }
+  var IDB = (function () {
+    var p = null;
+    function db() { if (!p) p = new Promise(function (res, rej) { var r = indexedDB.open('eco_opo', 1); r.onupgradeneeded = function () { r.result.createObjectStore('date'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); return p; }
+    return {
+      get: function (k) { return db().then(function (d) { return new Promise(function (res) { var q = d.transaction('date').objectStore('date').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); },
+      set: function (k, v) { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('date', 'readwrite'); tx.objectStore('date').put(v, k); tx.oncomplete = function () { res(true); }; tx.onerror = function () { res(false); }; }); }).catch(function () { return false; }); }
+    };
+  })();
+  var CDp = IDB.get(KD);
+  function tine(r) { IDB.set(KD, { t: Date.now(), s: typeof r === 'string' ? r : JSON.stringify(r) }); }
   window.__ecoPre.dashDate.then(function (r) {
     var s = typeof r === 'string' ? r : JSON.stringify(r); tine(r);
-    if (CD && CD.s !== s) { NOU = s; setTimeout(function () { try { if (typeof window.porneste === 'function') window.porneste(false); } catch (e) { } }, 50); }
+    CDp.then(function (CD) { if (FOLOSIT && CD && CD.s !== s) { NOU = s; setTimeout(function () { try { if (typeof window.porneste === 'function') window.porneste(false); } catch (e) { } }, 50); } });
   }, function () { });
   window.__ecoCheama = function (fn, a) {
-    var P = window.__ecoPre, a0 = a && a[0], proaspat = a0 && (a0 === true || a0.fresh);
+    var P = window.__ecoPre, a0 = a && a[0], proaspat = a0 && (a0 === true || a0.fresh), detaliu = a0 && typeof a0 === 'object' && a0.detaliu;
+    if (detaliu) return cere({ fn: fn, args: a }).then(function (j) { return j.r; });   // v0.20.0: detaliile unei oportunități nu se țin ca listă
     if (fn === 'dashDate' && !proaspat) {
       if (NOU) { var n = NOU; NOU = null; return Promise.resolve(n); }
-      if (P && P.dashDate) { var p = P.dashDate; delete P.dashDate; if (CD && CD.s && Date.now() - (CD.t || 0) < 12 * 3600e3) { p.catch(function () { }); return Promise.resolve(CD.s); } return p; }
+      if (P && P.dashDate) {
+        var p = P.dashDate; delete P.dashDate;
+        return CDp.then(function (CD) { if (CD && CD.s && Date.now() - (CD.t || 0) < 12 * 3600e3) { FOLOSIT = true; p.catch(function () { }); return CD.s; } return p; });
+      }
     }
     return cere({ fn: fn, args: a }).then(function (j) { if (fn === 'dashDate') tine(j.r); return j.r; });
   };
