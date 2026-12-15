@@ -1103,7 +1103,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.20.1';
+var VER = '0.20.2';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -2785,7 +2785,7 @@ PAGINI.contabilitate = function (m) {
     var I = d.indicatori;
     var des = function () {
       var f = d.firme.filter(function (x) { return x.cui === CT.cui; })[0];
-      var h = '<div class="cap"><div><h1>Contabilitate</h1><p>Din ' + lk(d.dosar, 'balanțele de verificare') + ' urcate în TEG Finance. Pe fiecare firmă și lună folosesc balanța generată cel mai recent, iar suma conturilor bate cu totalul din PDF. Anii încheiați vin și din bilanțul depus la ANAF. Citit la ' + esc(d.citit) + '.</p></div>';
+      var h = '<div class="cap"><div><h1>Contabilitate</h1><p>' + (d.saga ? 'Din SAGA, citit zilnic (ultima citire ' + esc(d.saga.citit) + '), pentru firmele legate la SAGA; restul firmelor și lunile pe care SAGA nu le are vin din ' + lk(d.dosar, 'balanțele de verificare') + ' urcate în TEG Finance (citite la ' + esc(d.citit) + ').' : 'Din ' + lk(d.dosar, 'balanțele de verificare') + ' urcate în TEG Finance. Pe fiecare firmă și lună folosesc balanța generată cel mai recent, iar suma conturilor bate cu totalul din PDF. Citit la ' + esc(d.citit) + '.') + ' Anii încheiați vin și din bilanțul depus la ANAF.</p></div>';
       h += '<div class="act"><label class="sr" for="ctFirma">Firma</label><select id="ctFirma" style="min-width:220px"><option value="toate">Toate firmele</option>' + d.firme.map(function (x) { return '<option value="' + esc(x.cui) + '"' + (x.cui === CT.cui ? ' selected' : '') + '>' + esc(x.nume) + '</option>'; }).join('') + '</select>';
       h += '<label class="sr" for="ctAn">Anul</label><select id="ctAn" style="min-width:110px">' + ani.map(function (a) { return '<option' + (a === CT.an ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>';
       if (f) { var pl = contaPerAn(f, CT.an); if (pl.length) { if (!pl.some(function (p) { return p.per === CT.per; })) CT.per = pl[pl.length - 1].per; h += '<label class="sr" for="ctPer">Balanța</label><select id="ctPer" style="min-width:160px">' + pl.slice().reverse().map(function (p) { return '<option value="' + p.per + '"' + (p.per === CT.per ? ' selected' : '') + '>' + esc(p.eticheta) + '</option>'; }).join('') + '</select>'; } }
