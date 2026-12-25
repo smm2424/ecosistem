@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tmAjIePc1dgPZExMoOEg9Fcf028vso2UBz5aG8cPfuM='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pwjdozuVvYsRgWaB37Z0BU4p6Di3FJQ3QnCtOqqTLII='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1103,17 +1103,19 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.20.2';
+var VER = '0.21.0';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
-try { var s0 = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); if (s0 && s0.sesiune && s0.exp > Date.now()) S = s0; else localStorage.removeItem('eco_sesiune'); } catch (e) { }
+try { var s0 = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); if (s0 && s0.sesiune && s0.exp > Date.now()) S = s0; else { localStorage.removeItem('eco_sesiune'); golesteC(); } } catch (e) { }
 
 // ---------- utilitare ----------
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 function urlSigur(u) { try { var x = new URL(String(u || ''), location.href); if (x.protocol === 'https:' || x.protocol === 'http:') return x.href; } catch (e) { } return '#'; }
 function domeniu(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+// v0.21.0: adresele cunoscute; orice altceva se arată cu domeniul lui întreg, ca să nu treacă drept „Document” sau „deschide”
+function domCunoscut(u) { return /^https:/.test(String(u || '')) && /(^|\.)(docs\.google\.com|drive\.google\.com|mail\.google\.com|teg\.ro)$/.test(domeniu(u)); }
 function asteapta(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 var MOTION = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var IC = {
@@ -1269,7 +1271,7 @@ async function api(act, date) {
   catch (e) { var er = new Error('Fără legătură cu serverul. Verifică internetul și încearcă din nou.'); er.retea = true; throw er; }
   var j; try { j = await r.json(); } catch (e) { throw new Error('Serverul a răspuns neașteptat. Încearcă din nou peste un minut.'); }
   if (!j.ok) {
-    if (/^SESIUNE/.test(j.eroare || '')) { iesire(true); throw new Error('Sesiunea a expirat. Intră din nou.'); }
+    if (/^SESIUNE/.test(j.eroare || '')) { iesire('Sesiunea a expirat. Intră din nou.'); throw new Error('Sesiunea a expirat. Intră din nou.'); }
     throw new Error(j.eroare || 'Eroare');
   }
   return j;
@@ -1279,7 +1281,15 @@ async function api(act, date) {
 function cheieC(k) { return 'eco_c_' + (S.id || S.rol || 'x') + '_' + k; }
 function citesteC(k) { try { var v = JSON.parse(localStorage.getItem(cheieC(k)) || 'null'); return v && Date.now() - v.t < 7 * 864e5 ? v : null; } catch (e) { return null; } }
 function scrieC(k, d) { try { localStorage.setItem(cheieC(k), JSON.stringify({ t: Date.now(), d: d })); } catch (e) { } }
-function golesteC() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('eco_c_') === 0) localStorage.removeItem(k); }); } catch (e) { } }
+// v0.21.0 (auditul de securitate din 25.12.2026): la ieșire (și la pornirea fără sesiune) pleacă tot ce ține minte browserul: paginile, Contractele, Oportunitățile.
+// Rămân tema și ciornele de contract încă nesalvate pe server (pe contul celui care le-a scris).
+function golesteC() {
+  try { Object.keys(localStorage).forEach(function (k) {
+    if (/^(eco_c_|eco_ctr_|eco_opo_|neg_ciorna_|tegc\.neg\.|tegc\.ultim\.)/.test(k)) { localStorage.removeItem(k); return; }
+    if (k.indexOf('tegc.ciorna.') === 0) { var x = null; try { x = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { } if (!x || x.sincronizat) localStorage.removeItem(k); }
+  }); } catch (e) { }
+  try { if (window.indexedDB) indexedDB.deleteDatabase('eco_opo'); } catch (e) { }
+}
 function ora(t) { return new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); }
 function sync(stare, t) {
   var e = $('sync'); if (!e) return;
@@ -1307,13 +1317,26 @@ async function incarca(m, k, act, args, randeaza, schelet) {
 function scheletLista() { var h = '<div class="cap"><div class="sk" style="width:240px;height:34px"></div></div><div class="panou">'; for (var i = 0; i < 6; i++) h += '<div style="padding:16px;border-top:1px solid var(--line2);display:flex;gap:14px;align-items:center"><div class="sk" style="width:22px;height:22px;border-radius:50%"></div><div style="flex:1"><div class="sk" style="height:14px;width:' + (40 + (i * 13) % 45) + '%"></div><div class="sk" style="height:10px;width:24%;margin-top:8px"></div></div><div class="sk" style="width:80px;height:22px;border-radius:99px"></div></div>'; return h + '</div>'; }
 
 // ---------- intrare / ieșire ----------
-function iesire(tacut) {
-  localStorage.removeItem('eco_sesiune'); golesteC(); S = { sesiune: null }; BC.lista = null; BC.fir = null; BC.p = null; BC.q = '';
-  clearTimeout(AS.timer); clearTimeout(TC.timer);
-  inchide(); $('app').hidden = true; $('login').hidden = false; deseneazaContur();
-  if (!tacut) toast('Ai ieșit din cont.');
-  setTimeout(function () { $('cheie').focus(); }, 50);
+// v0.21.0: ieșirea reîncarcă pagina. Înainte rămâneau în memorie conversațiile cu asistentul, listele și cadrele Contracte / Oportunități (cu sesiunea în ele),
+// iar cine intra după tine în aceeași filă le putea vedea.
+var IESIRE_PORNITA = false;
+function iesire(mesaj) {
+  if (IESIRE_PORNITA) return; IESIRE_PORNITA = true;
+  try { localStorage.removeItem('eco_sesiune'); } catch (e) { }
+  golesteC(); S = { sesiune: null }; GEN++;
+  try { $('main').innerHTML = ''; $('drawer').innerHTML = ''; } catch (e) { }
+  $('app').hidden = true;
+  try { sessionStorage.setItem('eco_mesaj', mesaj || 'Ai ieșit din cont.'); } catch (e) { }
+  location.reload();
 }
+// ieșirea sau schimbarea contului într-o altă filă o închide și pe asta
+window.addEventListener('storage', function (e) {
+  if (IESIRE_PORNITA || (e.key !== 'eco_sesiune' && e.key !== null)) return;
+  var n = null; try { n = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); } catch (x) { }
+  if (!S.sesiune) { if (n && n.sesiune && n.exp > Date.now()) location.reload(); return; }
+  if (!n || !n.sesiune) { iesire('Ai ieșit din cont într-o altă filă.'); return; }
+  if (n.sesiune !== S.sesiune && (n.id || '') !== (S.id || '')) { IESIRE_PORNITA = true; $('app').hidden = true; location.reload(); }
+});
 $('fLogin').addEventListener('submit', async function (ev) {
   ev.preventDefault();
   var cheie = $('cheie').value; if (!cheie.trim()) return;
@@ -1336,7 +1359,7 @@ $('fLogin').addEventListener('submit', async function (ev) {
 function deseneazaContur() { curentPorneste('fundalLogin', { mereuIntunecat: true }); CURENTI.forEach(function (x) { x.dimensioneaza(); x.actualizeaza(); }); }
 
 // ---------- cadrul ----------
-var LINK_CONTRACTE = 'https://smm2424.github.io/oportunitati/contracte/';
+var LINK_CONTRACTE = 'https://contracte.teg.ro';
 // Pauză până vineri 27.11.2026 17:30 (Sebastian, 26.11 15:32: „pauză de la contracte, dovezi și de clarificat”): se pornesc din aceste două steaguri
 var CONTRACTE_IN_ECO = true, DOVEZI_IMPR = true;
 var NAV = [
@@ -1411,7 +1434,7 @@ function porneste() {
   CURENTI.forEach(function (x) { x.dimensioneaza(); x.actualizeaza(); });
   $('euNume').textContent = S.nume || ''; $('euRol').textContent = (S.rol === 'asociat' ? 'acces complet' : 'acces Tamara') + ', v' + VER;
   $('av').textContent = (S.nume || '?').charAt(0).toUpperCase();
-  clearTimeout(expTimer); if (S.exp) expTimer = setTimeout(function () { iesire(true); toast('Sesiunea de 12 ore s-a încheiat. Intră din nou.'); }, Math.max(0, S.exp - Date.now()));
+  clearTimeout(expTimer); if (S.exp) expTimer = setTimeout(function () { iesire('Sesiunea de 12 ore s-a încheiat. Intră din nou.'); }, Math.max(0, S.exp - Date.now()));
   if (!S.id) api('eu').then(function (r) { S.id = r.id; S.nume = r.nume; localStorage.setItem('eco_sesiune', JSON.stringify(S)); $('euNume').textContent = S.nume; }).catch(function () { });
   mergi((location.hash || '#azi').slice(1));
   var c = citesteC('azi'); if (c) aplicaBadge(c.d);
@@ -1479,6 +1502,7 @@ function zilePill(z) {
   var t = z < 0 ? (z === -1 ? 'ieri' : (-z) + ' zile întârziere') : (z === 0 ? 'azi' : (z === 1 ? 'mâine' : 'în ' + z + ' zile'));
   return '<span class="pill ' + c + '"><span class="d"></span>' + t + '</span>';
 }
+function numeCurat(n) { return String(n || 'fisier').replace(/[^A-Za-z0-9ĂÂÎȘȚăâîșțŞŢşţ ._-]+/g, '_').replace(/\s+/g, ' ').slice(0, 80); }   // v0.21.0: numele unui fișier primit de la alții nu poate purta o instrucțiune
 function dinInputData(v) { if (!v) return ''; var p = v.split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
 function inInputData(v) { var m = /(\d{2})\.(\d{2})\.(\d{4})/.exec(v || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
 function filtreazaText(q, s) { q = String(q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); return !q || String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(q) >= 0; }
@@ -1786,7 +1810,7 @@ function lunaViitoare() { var d = new Date(); var z = (8 - d.getDay()) % 7 || 7;
 var FT = { fis: [] };
 // v0.11.0 (Sebastian 02.12: „să se deschidă mai repede … trebuie să fie instant cum e la Cockpit”): fișa se desenează imediat din listă / din memoria
 // browserului, iar istoricul, conversația și textul clar vin în fundal dintr-o singură cerere (task_deschide).
-function mdInline(x) { return md(x).replace(/^<p>|<\/p>$/g, '').replace(/(^|[^"=])(https:\/\/[^\s<]+)/g, function (m0, a, u) { var uu = u.replace(/&amp;/g, '&'); return a + '<a target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(uu)) + '">deschide</a>'; }); }
+function mdInline(x) { return md(x).replace(/^<p>|<\/p>$/g, '').replace(/(^|[^"=])(https:\/\/[^\s<]+)/g, function (m0, a, u) { var uu = u.replace(/&amp;/g, '&'); return a + (domCunoscut(uu) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(uu)) + '">deschide</a>' : '<span class="dom">(link extern neverificat: ' + esc(domeniu(uu)) + ')</span>'); }); }
 function clarHtml(p, t) {
   var h = '';
   if (p && (p.puncte || []).length) h += '<div class="clar"><ul>' + p.puncte.map(function (x) { return '<li>' + mdInline(x) + '</li>'; }).join('') + '</ul>' + (p.deFacut ? '<p class="clar-f"><b>De făcut</b>' + mdInline(p.deFacut) + '</p>' : '') + '</div>';
@@ -2007,7 +2031,7 @@ async function trimiteTC() {
   try {
     var atas = [];
     if (FT.fis.length) { atas = await TC.urca(FT.fis); FT.fis = []; $('frAtas').innerHTML = ''; }
-    var spre = text + (atas.length ? '\n[Le-am urcat deja în Drive (TEG Finance › _Urcate din platformă): ' + atas.map(function (a) { return a.nume + ' ' + a.url; }).join('; ') + ']' : '');
+    var spre = text + (atas.length ? '\n[Le-am urcat deja în Drive (TEG Finance › _Urcate din platformă): ' + atas.map(function (a) { return numeCurat(a.nume) + ' ' + a.url; }).join('; ') + ']' : '');
     var r = await apiCuReincercare('asistent_trimite', Object.assign({ sid: TC.sid, text: spre, cid: cidNou(), atasamente: atas.map(function (a) { return { nume: a.nume, mime: a.mime, date: a.date }; }) }, TC.arg));
     TC.sid = r.sid; $('tcText').value = ''; $('tcText').style.height = '';
     if (TC.arg && TC.arg.task) {   // v0.12.0: serverul pune taskul „în lucru” la primul mesaj; aici doar arătăm imediat
@@ -2143,7 +2167,7 @@ function dqGataLeaga() { document.querySelectorAll('.dq-gata [data-forta]').forE
 function dqLista() { var l = dqToate(); return DQ.firma ? l.filter(function (x) { return (x.firma || '') === DQ.firma; }) : l; }
 function dqCur() { var l = dqLista(); return l.filter(function (x) { return x.id === DQ.id; })[0] || null; }
 function dqUrlRand(q, r) { var m = (q.randuri || []).filter(function (x) { return x.r === r; })[0]; return m ? m.url : (q.link || '#'); }
-function dqLinkText(t) { return esc(t).replace(/https?:\/\/[^\s)„”"<>&]+/g, function (u) { return '<a target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(u)) + '">' + esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38)) + '…</a>'; }); }
+function dqLinkText(t) { return esc(t).replace(/https?:\/\/[^\s)„”"<>&]+/g, function (u) { return '<a target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(u)) + '">' + (domCunoscut(u) ? esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38)) + '…' : 'link extern: ' + esc(domeniu(u))) + '</a>'; }); }
 function dqStare(t) { if (!t) return ''; var s = DQ_ST[t.stare] || ['info', t.stare]; return '<span class="pill ' + s[0] + '" title="' + esc(t.rezumat || '') + '">' + esc(s[1]) + ' · ' + esc(t.trimis) + '</span>'; }
 function dqPrep(q) { return DQ.prep[q.nr] || q.pregatit || null; }
 function dqLat() { return window.matchMedia('(min-width: 1400px)').matches; }
@@ -2203,7 +2227,7 @@ function dqArata() {
   var tr = dqTrimisCard(x), rows = c ? (c.randuri || []) : q.randuri.map(function (y) { return y.r; });
   var refs = (rows.length > 1 ? '<a class="dq-ref k-verde" data-toate="1" href="' + esc(urlSigur(dqUrlRand(q, rows[0]))) + '" target="_blank" rel="noopener noreferrer">' + ic('foaie') + 'Toate rândurile (' + rows.length + ')</a>' : '') +
     rows.map(function (r) { return '<a class="dq-ref k-verde" data-cf="' + r + '" target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(dqUrlRand(q, r))) + '">' + ic('foaie') + 'Cash flow r' + r + '</a>'; }).join('') +
-    q.linkuri.map(function (u, i) { var pv = previzualizare(u); return '<a class="dq-ref k-albastru"' + (pv ? ' data-pv="' + esc(pv) + '"' : '') + ' target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(u)) + '">' + ic('ext') + (/drive\.google|docs\.google/.test(u) ? 'Document ' : 'Link ') + (i + 1) + '</a>'; }).join('') +
+    q.linkuri.map(function (u, i) { var pv = previzualizare(u); return '<a class="dq-ref k-albastru"' + (pv ? ' data-pv="' + esc(pv) + '"' : '') + ' target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(u)) + '">' + ic('ext') + (/^(drive|docs)\.google\.com$/.test(domeniu(u)) ? 'Document ' + (i + 1) : domCunoscut(u) ? 'Link ' + (i + 1) : 'Link extern: ' + esc(domeniu(u))) + '</a>'; }).join('') +
     '<a class="dq-ref k-gri" data-punct="1" target="_blank" rel="noopener noreferrer" href="' + esc(urlSigur(q.link)) + '">' + ic('foaie') + 'Punctul ' + q.nr + ' în foaie</a>';
   var suma = c && c.suma ? c.suma : (x.n === 1 ? q.suma : '');
   var h = '<div class="dq-prog" aria-hidden="true"><i style="width:' + Math.round((idx + 1) / l.length * 100) + '%"></i></div>' +
@@ -2600,9 +2624,13 @@ PAGINI.oportunitati = function (m) {
   var mC = /[?&]caiet=(adv-\d{6,12})(?=&|#|$)/.exec(location.search);
   if (mC) {
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
-    m.innerHTML = '<div class="cap"><div><h1>Caietul de sarcini</h1><p id="caietSt">Îl iau din SEAP și îl pun în Drive, câteva secunde…</p></div></div>';
-    api('caiet', { ref: mC[1] }).then(function (r) { if (!r.direct && $('caietSt')) $('caietSt').textContent = 'Deschid anunțul din SEAP (' + (r.motiv || 'fără document') + ')…'; location.replace(r.url); })
-      .catch(function (e) { if ($('caietSt')) $('caietSt').textContent = e.message; });
+    // v0.21.0: un link trimis de altcineva nu mai pornește singur descărcarea în Drive; apeși o dată
+    m.innerHTML = '<div class="cap"><div><h1>Caietul de sarcini</h1><p id="caietSt">Anunțul SEAP ' + esc(mC[1].slice(4)) + '. Îl iau din SEAP, îl pun în Drive și îl deschid.</p></div></div><button class="btn" type="button" id="caietGo">' + ic('foaie') + 'Deschide caietul</button>';
+    $('caietGo').onclick = function () {
+      $('caietGo').disabled = true; $('caietSt').textContent = 'Îl iau din SEAP și îl pun în Drive, câteva secunde…';
+      api('caiet', { ref: mC[1] }).then(function (r) { if (!r.direct && $('caietSt')) $('caietSt').textContent = 'Deschid anunțul din SEAP (' + (r.motiv || 'fără document') + ')…'; location.replace(urlSigur(r.url)); })
+        .catch(function (e) { if ($('caietSt')) $('caietSt').textContent = e.message; if ($('caietGo')) $('caietGo').disabled = false; });
+    };
     return;
   }
   opoDinAdresa(); var idL = OPO.id, actL = OPO.act; OPO.id = ''; OPO.act = '';
@@ -2613,7 +2641,7 @@ PAGINI.oportunitati = function (m) {
 };
 window.addEventListener('message', function (e) {
   if (e.origin !== location.origin || !e.data) return;
-  if (e.data.ecoSesiune === 'expirata' && S.sesiune) { iesire(true); toast('Sesiunea a expirat. Intră din nou.'); }
+  if (e.data.ecoSesiune === 'expirata' && S.sesiune) { iesire('Sesiunea a expirat. Intră din nou.'); }
 });
 
 PAGINI.contracteRegistru = function (m) {
@@ -2732,7 +2760,7 @@ function contaVal(k, v) {
   if (k === 'rezultat') return v < -0.004 ? lei(-v) + ' pierdere' : lei(v) + (v > 0.004 ? ' profit' : '');
   return lei(v);
 }
-function contaData(p) { var x = p.per.split('-'); return x[2] + '.' + x[1] + '.' + x[0]; }
+function contaData(p) { var x = String(p.per || '').split('-'); return esc(x[2] + '.' + x[1] + '.' + x[0]); }
 function contaPerAn(f, an) { return f.perioade.filter(function (p) { return p.per.slice(0, 4) === an; }); }
 async function contaDetaliu(cui, per) {
   var k = cui + '|' + per;
@@ -2788,7 +2816,7 @@ PAGINI.contabilitate = function (m) {
       var h = '<div class="cap"><div><h1>Contabilitate</h1><p>' + (d.saga ? 'Din SAGA, citit zilnic (ultima citire ' + esc(d.saga.citit) + '), pentru firmele legate la SAGA; restul firmelor și lunile pe care SAGA nu le are vin din ' + lk(d.dosar, 'balanțele de verificare') + ' urcate în TEG Finance (citite la ' + esc(d.citit) + ').' : 'Din ' + lk(d.dosar, 'balanțele de verificare') + ' urcate în TEG Finance. Pe fiecare firmă și lună folosesc balanța generată cel mai recent, iar suma conturilor bate cu totalul din PDF. Citit la ' + esc(d.citit) + '.') + ' Anii încheiați vin și din bilanțul depus la ANAF.</p></div>';
       h += '<div class="act"><label class="sr" for="ctFirma">Firma</label><select id="ctFirma" style="min-width:220px"><option value="toate">Toate firmele</option>' + d.firme.map(function (x) { return '<option value="' + esc(x.cui) + '"' + (x.cui === CT.cui ? ' selected' : '') + '>' + esc(x.nume) + '</option>'; }).join('') + '</select>';
       h += '<label class="sr" for="ctAn">Anul</label><select id="ctAn" style="min-width:110px">' + ani.map(function (a) { return '<option' + (a === CT.an ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>';
-      if (f) { var pl = contaPerAn(f, CT.an); if (pl.length) { if (!pl.some(function (p) { return p.per === CT.per; })) CT.per = pl[pl.length - 1].per; h += '<label class="sr" for="ctPer">Balanța</label><select id="ctPer" style="min-width:160px">' + pl.slice().reverse().map(function (p) { return '<option value="' + p.per + '"' + (p.per === CT.per ? ' selected' : '') + '>' + esc(p.eticheta) + '</option>'; }).join('') + '</select>'; } }
+      if (f) { var pl = contaPerAn(f, CT.an); if (pl.length) { if (!pl.some(function (p) { return p.per === CT.per; })) CT.per = pl[pl.length - 1].per; h += '<label class="sr" for="ctPer">Balanța</label><select id="ctPer" style="min-width:160px">' + pl.slice().reverse().map(function (p) { return '<option value="' + esc(p.per) + '"' + (p.per === CT.per ? ' selected' : '') + '>' + esc(p.eticheta) + '</option>'; }).join('') + '</select>'; } }
       h += '</div></div>';
       if (!f) {
         var rows = d.firme.map(function (x) { var pl = contaPerAn(x, CT.an); return { f: x, p: pl[pl.length - 1] }; });
@@ -3218,7 +3246,7 @@ PAGINI.chei = async function (m) {
   if (S.rol === 'asociat') { h += '<div class="sectiune"><h2>Conturile</h2><div class="tabwrap" style="max-width:820px"><table><thead><tr><th>Cont</th><th>Acces</th><th>Stare</th><th>Setată</th><th>Ultima intrare</th></tr></thead><tbody id="kB"><tr><td colspan="5"><div class="sk" style="height:14px"></div></td></tr></tbody></table></div></div><div class="sectiune">' + form('fTam', 'Parola contului Tamara', 'Schimbă parola Tamarei') + '</div>'; }
   m.innerHTML = h;
   var verif = function (a, b) { if (a.trim().length < 8) { toast('Parola are minimum 8 caractere.', { err: true }); return false; } if (a !== b) { toast('Parolele nu se potrivesc.', { err: true }); return false; } return true; };
-  $('fMea').onsubmit = async function (ev) { ev.preventDefault(); var a = $('fMea1').value, b = $('fMea2').value; if (!verif(a, b)) return; try { await api('parola_proprie', { parola: a }); toast('Parola e schimbată. Intră din nou cu ea.'); setTimeout(function () { iesire(true); }, 1500); } catch (e) { toast(e.message, { err: true }); } };
+  $('fMea').onsubmit = async function (ev) { ev.preventDefault(); var a = $('fMea1').value, b = $('fMea2').value; if (!verif(a, b)) return; try { await api('parola_proprie', { parola: a }); iesire('Parola e schimbată. Intră din nou cu ea.'); } catch (e) { toast(e.message, { err: true }); } };
   if (S.rol !== 'asociat') return;
   $('fTam').onsubmit = async function (ev) { ev.preventDefault(); var a = $('fTam1').value, b = $('fTam2').value; if (!verif(a, b)) return; try { await api('parola_proprie', { id: 'tamara', parola: a }); $('fTam1').value = ''; $('fTam2').value = ''; toast('Parola Tamarei e schimbată.'); mergi('chei', true); } catch (e) { toast(e.message, { err: true }); } };
   try { var d = await api('chei'); $('kB').innerHTML = d.chei.map(function (k) { return '<tr><td><b>' + esc(k.nume) + '</b></td><td>' + (k.rol === 'asociat' ? 'acces complet' : 'acces Tamara') + '</td><td>' + (k.activ ? '<span class="pill ok">activ</span>' : '<span class="pill hot">oprit</span>') + '</td><td>' + esc(k.creat) + '</td><td>' + esc(k.ultima || '-') + '</td></tr>'; }).join(''); } catch (e) { $('kB').innerHTML = '<tr><td colspan="5" class="err">' + esc(e.message) + '</td></tr>'; }
@@ -3279,6 +3307,7 @@ function deschideConvDinPaleta(sid) {   // v0.19.3
   }).catch(function () { });
 })();
 // ---------- pornire ----------
+try { var ms0 = sessionStorage.getItem('eco_mesaj'); sessionStorage.removeItem('eco_mesaj'); if (ms0 && !S.sesiune) setTimeout(function () { toast(ms0); }, 60); } catch (e) { }
 if (S.sesiune) porneste(); else { $('login').hidden = false; deseneazaContur(); setTimeout(function () { $('cheie').focus(); }, 50); }
 </script>
 </body>
