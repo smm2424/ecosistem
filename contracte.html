@@ -39,12 +39,23 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   var S = null; try { S = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); } catch (e) { }
   if (!S || !S.sesiune || !(S.exp > Date.now())) { stare('Intră mai întâi în Ecosistem', 'Contractele se deschid cu contul tău din ecosistem.teg.ro.'); return; }
   var TEMA = lum ? 'ecosistem-luminos' : 'ecosistem';
+  // v0.23.0: când sesiunea de 12 ore s-a terminat, Ecosistemul (pagina din jur) dă una nouă și cererea se reia o dată
+  function cuSesiune(f) {
+    return f().catch(function (e) {
+      if (!/^SESIUNE/.test(String(e && e.message || ''))) throw e;
+      var P = null; try { P = window.parent !== window && window.parent.ecoSesiune; } catch (x) { }
+      if (!P) { anuntaSesiune(); throw e; }
+      return P(S.sesiune).then(function (s) { S.sesiune = s; return f(); }, function (x) { if (x && x.refuz) anuntaSesiune(); throw e; });
+    });
+  }
   function anuntaSesiune() { try { if (window.parent !== window) window.parent.postMessage({ ecoSesiune: 'expirata' }, location.origin); } catch (e) { } }
   // v0.11.0 (Sebastian 02.12: „se încarcă extrem de rău”): (1) datele platformei (api_init) pornesc imediat, în paralel cu pagina;
   // (2) pagina platformei (≈ 215 KB) se ține minte în browser, pe om; se cere din nou doar când TEG Contracte are altă versiune.
   function cheama(fn, a) {
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'ctr', sesiune: S.sesiune, fn: fn, args: a }), credentials: 'omit', redirect: 'follow' })
-      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { if (/^SESIUNE/.test(j.eroare || '')) anuntaSesiune(); throw new Error(j.eroare || 'Eroare'); } return j.r; });
+    return cuSesiune(function () {
+      return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'ctr', sesiune: S.sesiune, fn: fn, args: a }), credentials: 'omit', redirect: 'follow' })
+        .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.eroare || 'Eroare'); return j.r; });
+    });
   }
   // v0.12.0 (Sebastian 02.12: „tot se încarcă greu contracte”): fiecare apel trece prin două scripturi (~3-4 s). Citirile se țin minte în browser
   // 10 minute pe om: pagina se deschide imediat cu ce știm, iar în fundal se cere varianta nouă (pentru data viitoare). Orice scriere golește tot.
@@ -74,13 +85,13 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   function verNr(v) { var m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || '')); return m ? m[1] * 1e6 + m[2] * 1e3 + Number(m[3]) : 0; }
   if (C && verNr(C.v) < verNr('1.9.35')) { C = null; try { localStorage.removeItem(KEY); } catch (e) { } }
   function cerePagina(v) {
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'ctr', op: 'pagina', v: v || '', sesiune: S.sesiune }), credentials: 'omit', redirect: 'follow' })
+    return cuSesiune(function () { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'ctr', op: 'pagina', v: v || '', sesiune: S.sesiune }), credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j.ok) { if (/^SESIUNE/.test(j.eroare || '')) anuntaSesiune(); throw new Error(j.eroare || 'Eroare'); }
+        if (!j.ok) throw new Error(j.eroare || 'Eroare');
         if (!j.acelasi && j.html) { try { localStorage.setItem(KEY, JSON.stringify({ v: j.versiune, html: j.html, t: Date.now() })); } catch (e) { } }
         return j;
-      });
+      }); });
   }
   function porneste(html) {
     var cfg = JSON.stringify({ api: API, ses: S.sesiune, tema: TEMA }).replace(/</g, '\\u003c');
