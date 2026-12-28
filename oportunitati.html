@@ -108,11 +108,20 @@ html,body{margin:0;background:transparent;font:15px/1.5 Inter,system-ui,-apple-s
   function temaEco() { var t = ''; try { t = window.parent !== window ? window.parent.document.documentElement.getAttribute('data-tema') || '' : ''; } catch (e) { } if (!t) { try { t = localStorage.getItem('eco_tema') === 'luminos' ? 'luminos' : 'intunecat'; } catch (e) { t = 'intunecat'; } } return t === 'intunecat' ? 'noapte' : 'zi'; }
   // tema urmează Ecosistemul și când o schimbi acolo
   try { if (window.parent !== window) new MutationObserver(function () { var t = temaEco(); if (document.documentElement.getAttribute('data-eco') !== t) { document.documentElement.setAttribute('data-eco', t); try { localStorage.setItem('tegLicTema2', t === 'zi' ? 'light' : 'dark'); } catch (e) { } try { if (typeof window.aplicaTema === 'function') window.aplicaTema(); if (window.D && typeof window.randeaza === 'function') window.randeaza(); } catch (e) { } } }).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['data-tema'] }); } catch (e) { }
+  // v0.23.0: când sesiunea de 12 ore s-a terminat, Ecosistemul (pagina din jur) dă una nouă și cererea se reia o dată
+  function cuSesiune(f) {
+    return f().catch(function (e) {
+      if (!/^SESIUNE/.test(String(e && e.message || ''))) throw e;
+      var P = null; try { P = window.parent !== window && window.parent.ecoSesiune; } catch (x) { }
+      if (!P) { anuntaSesiune(); throw e; }
+      return P(S.sesiune).then(function (s) { S.sesiune = s; return f(); }, function (x) { if (x && x.refuz) anuntaSesiune(); throw e; });
+    });
+  }
   function anuntaSesiune() { try { if (window.parent !== window) window.parent.postMessage({ ecoSesiune: 'expirata' }, location.origin); } catch (e) { } }
   function cere(corp) {
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'opo', sesiune: S.sesiune }, corp)), credentials: 'omit', redirect: 'follow' })
+    return cuSesiune(function () { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'opo', sesiune: S.sesiune }, corp)), credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (!j.ok) { if (/^SESIUNE/.test(j.eroare || '')) anuntaSesiune(); throw new Error(j.eroare || 'Eroare'); } return j; });
+      .then(function (j) { if (!j.ok) throw new Error(j.eroare || 'Eroare'); return j; }); });
   }
   // datele pornesc imediat, în paralel cu pagina (ca la Contracte). v0.20.0: lista ușoară a hub-ului v2.0 (lite)
   window.__ecoPre = { dashDate: cere({ fn: 'dashDate', args: [{ mod: MOD, lite: true }] }).then(function (j) { return j.r; }) };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GX54OmaL+aeRS2/gbYsJ4r+2h9OQdywq/vhHwRicvG4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uZIe3k5wOIu52gBvhrQHkpJX21/ETW6AYPllu8b6X5E='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -90,6 +90,10 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:14px
 .lg-form{display:flex;align-items:center;justify-content:center;padding:32px}
 .lg-form form{width:100%;max-width:360px}
 .lg-form h1{margin-bottom:8px}
+#lgReia{width:100%;max-width:360px}
+.lg-form .lg-tine{display:flex;align-items:flex-start;gap:12px;margin:16px 0 0;min-height:44px;cursor:pointer;color:var(--ink)}
+.lg-form .lg-tine input{flex:none;width:20px;height:20px;min-height:0;margin:2px 0 0;padding:0;accent-color:var(--moss)}
+.lg-form .lg-tine small{display:block;margin-top:4px;font-size:13px;font-weight:400;color:var(--ink2)}
 .lg-form .btn{width:100%;justify-content:center;height:44px;margin-top:18px}
 #loginErr{min-height:22px;margin-top:12px;color:var(--rust);font-size:14px}
 .scutura{animation:scutura .4s var(--ease)}
@@ -1075,9 +1079,11 @@ main[data-s] .sectiune>h2.gh::before{display:none}
    <p class="muted">Admin vede tot ecosistemul. Contul Tamara are accesul stabilit pentru ea.</p>
    <label for="cheie">Parola</label>
    <input id="cheie" type="password" autocomplete="current-password" required>
+   <label class="lg-tine" for="tineMinte"><input id="tineMinte" type="checkbox" checked><span>Ține minte dispozitivul<small>Nu mai cere parola aici. Scoate bifa pe un calculator străin.</small></span></label>
    <button class="btn" id="btnLogin" type="submit">Intră</button>
    <p id="loginErr" role="alert"></p>
   </form>
+  <div id="lgReia" role="status" hidden><h1>Te conectez</h1><p class="muted" id="lgReiaT">Dispozitivul e ținut minte, nu trebuie parola.</p><button class="btn" id="lgReiaB" type="button" hidden>Încearcă din nou</button></div>
  </div>
 </section>
 
@@ -1114,11 +1120,11 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.22.0';
+var VER = '0.23.0';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
-try { var s0 = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); if (s0 && s0.sesiune && s0.exp > Date.now()) S = s0; else { localStorage.removeItem('eco_sesiune'); golesteC(); } } catch (e) { }
+try { var s0 = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); if (s0 && s0.sesiune && s0.exp > Date.now()) S = s0; else if (!semnDisp()) { localStorage.removeItem('eco_sesiune'); golesteC(); } } catch (e) { }
 
 // ---------- utilitare ----------
 function $(id) { return document.getElementById(id); }
@@ -1275,13 +1281,45 @@ function toast(text, opt) {
 }
 
 // ---------- legătura cu serverul ----------
-async function api(act, date) {
+// v0.23.0 (Sebastian, 28.12.2026: „să țină minte dispozitivul respectiv, să nu ceară parola mereu”): la intrarea cu bifa „Ține minte”, browserul primește un semn al lui
+// (eco_tine, 90 de zile de la ultima folosire). Sesiunile rămân de 12 ore; când una se termină, pagina ia singură alta cu semnul, fără parolă.
+// Semnul se oprește la „Ieși din cont” și la schimbarea parolei.
+function semnDisp() { try { return localStorage.getItem('eco_tine') || ''; } catch (e) { return ''; } }
+function sesMemorie() { try { var n = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); return n && n.sesiune && n.exp > Date.now() + 30000 ? n : null; } catch (e) { return null; } }
+var REIN = null;
+function reinnoieste() {
+  if (REIN) return REIN;
+  REIN = (async function () {
+    var n = sesMemorie(); if (n && n.sesiune !== S.sesiune && (!S.id || n.id === S.id)) { S = n; programeazaExp(); return S.sesiune; }   // altă filă a luat deja una
+    var t = semnDisp(), er; if (!t) { er = new Error('Sesiunea a expirat. Intră din nou.'); er.refuz = true; throw er; }
+    var r, j;
+    try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'reintra', tine: t }), redirect: 'follow', credentials: 'omit' }); }
+    catch (e) { er = new Error('Fără legătură cu serverul. Verifică internetul și încearcă din nou.'); er.retea = true; throw er; }
+    try { j = await r.json(); } catch (e) { throw new Error('Serverul a răspuns neașteptat. Încearcă din nou peste un minut.'); }
+    if (!j.ok) { er = new Error(j.eroare || 'Eroare'); if (/^SESIUNE/.test(j.eroare || '')) { er.refuz = true; try { if (semnDisp() === t) localStorage.removeItem('eco_tine'); } catch (e) { } } throw er; }
+    if (IESIRE_PORNITA || !semnDisp()) { er = new Error('Ai ieșit din cont.'); er.refuz = true; throw er; }   // ieșit între timp
+    S = { sesiune: j.sesiune, id: j.id, nume: j.nume, rol: j.rol, exp: j.exp };
+    try { localStorage.setItem('eco_tine', j.tine); localStorage.setItem('eco_sesiune', JSON.stringify(S)); } catch (e) { }
+    programeazaExp();
+    return S.sesiune;
+  })();
+  var gata = function () { REIN = null; }; REIN.then(gata, gata);
+  return REIN;
+}
+// cadrele Contracte și Oportunități cer de aici sesiunea nouă când a lor s-a terminat
+window.ecoSesiune = function (veche) { return S.sesiune && S.sesiune !== veche && S.exp > Date.now() ? Promise.resolve(S.sesiune) : reinnoieste(); };
+async function api(act, date, reluat) {
+  if (!reluat && S.exp && S.exp - Date.now() < 30000 && semnDisp()) { try { await reinnoieste(); } catch (e) { if (!e.refuz) throw e; } }
   var corp = Object.assign({ act: act, sesiune: S.sesiune }, date || {});
   var r;
   try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corp), redirect: 'follow', credentials: 'omit' }); }
   catch (e) { var er = new Error('Fără legătură cu serverul. Verifică internetul și încearcă din nou.'); er.retea = true; throw er; }
   var j; try { j = await r.json(); } catch (e) { throw new Error('Serverul a răspuns neașteptat. Încearcă din nou peste un minut.'); }
   if (!j.ok) {
+    if (/^SESIUNE/.test(j.eroare || '') && !reluat) {   // cererea a fost refuzată înainte să facă ceva, deci se poate relua
+      if (S.sesiune && S.sesiune !== corp.sesiune) return api(act, date, true);
+      if (semnDisp()) { var inn = false; try { await reinnoieste(); inn = true; } catch (e) { if (!e.refuz) throw e; } if (inn) return api(act, date, true); }
+    }
     if (/^SESIUNE/.test(j.eroare || '')) { iesire('Sesiunea a expirat. Intră din nou.'); throw new Error('Sesiunea a expirat. Intră din nou.'); }
     throw new Error(j.eroare || 'Eroare');
   }
@@ -1334,8 +1372,9 @@ var IESIRE_PORNITA = false;
 function iesire(mesaj) {
   if (IESIRE_PORNITA) return; IESIRE_PORNITA = true;
   // v0.22.0: sesiunea se închide și pe server; cererea pleacă și dacă pagina se reîncarcă între timp
-  try { if (S.sesiune && !/expirat|încheiat/.test(mesaj || '')) fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'iesire', sesiune: S.sesiune }), redirect: 'follow', credentials: 'omit' }).catch(function () { }); } catch (e) { }
-  try { localStorage.removeItem('eco_sesiune'); } catch (e) { }
+  var tine = semnDisp();
+  try { if ((S.sesiune || tine) && !/expirat|încheiat/.test(mesaj || '')) fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(tine ? { act: 'iesire', sesiune: S.sesiune, tine: tine } : { act: 'iesire', sesiune: S.sesiune }), redirect: 'follow', credentials: 'omit' }).catch(function () { }); } catch (e) { }
+  try { localStorage.removeItem('eco_tine'); localStorage.removeItem('eco_sesiune'); } catch (e) { }
   golesteC(); S = { sesiune: null }; GEN++;
   try { $('main').innerHTML = ''; $('drawer').innerHTML = ''; } catch (e) { }
   $('app').hidden = true;
@@ -1348,17 +1387,19 @@ window.addEventListener('storage', function (e) {
   var n = null; try { n = JSON.parse(localStorage.getItem('eco_sesiune') || 'null'); } catch (x) { }
   if (!S.sesiune) { if (n && n.sesiune && n.exp > Date.now()) location.reload(); return; }
   if (!n || !n.sesiune) { iesire('Ai ieșit din cont într-o altă filă.'); return; }
-  if (n.sesiune !== S.sesiune && (n.id || '') !== (S.id || '')) { IESIRE_PORNITA = true; $('app').hidden = true; location.reload(); }
+  if (n.sesiune !== S.sesiune && (n.id || '') !== (S.id || '')) { IESIRE_PORNITA = true; $('app').hidden = true; location.reload(); return; }
+  if (n.sesiune !== S.sesiune && n.exp > Date.now()) { S = n; programeazaExp(); }   // v0.23.0: sesiunea luată de altă filă
 });
 $('fLogin').addEventListener('submit', async function (ev) {
   ev.preventDefault();
   var cheie = $('cheie').value; if (!cheie.trim()) return;
   $('loginErr').textContent = ''; $('btnLogin').disabled = true; $('btnLogin').textContent = 'Verific...';
   try {
-    var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'login', cheie: cheie, dispozitiv: (function () { try { return localStorage.getItem('eco_disp') || ''; } catch (e) { return ''; } })() }), credentials: 'omit' });
+    var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ act: 'login', cheie: cheie, tine: $('tineMinte').checked, dispozitiv: (function () { try { return localStorage.getItem('eco_disp') || ''; } catch (e) { return ''; } })() }), credentials: 'omit' });
     var j = await r.json();
     if (!j.ok) throw new Error(j.eroare || 'Nu am putut intra.');
     S = { sesiune: j.sesiune, id: j.id, nume: j.nume, rol: j.rol, exp: j.exp };
+    if (j.tine) localStorage.setItem('eco_tine', j.tine); else localStorage.removeItem('eco_tine');
     localStorage.setItem('eco_sesiune', JSON.stringify(S));
     if (j.dispozitiv) { try { localStorage.setItem('eco_disp', j.dispozitiv); } catch (e) { } }
     $('cheie').value = '';
@@ -1440,6 +1481,22 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { if ($('paleta')) inchidePaleta(); else if ($('drawer').classList.contains('deschis')) inchide(); else meniuMobil(false); }
 });
 var expTimer = null;
+function programeazaExp() {
+  clearTimeout(expTimer); if (!S.exp) return;
+  if (!semnDisp()) { expTimer = setTimeout(function () { iesire('Sesiunea de 12 ore s-a încheiat. Intră din nou.'); }, Math.max(0, S.exp - Date.now())); return; }
+  expTimer = setTimeout(function () {
+    if (document.hidden) { expTimer = setTimeout(programeazaExp, 60000); return; }   // o filă din spate o ia când e deschisă din nou
+    reinnoieste().catch(function (e) { if (e.refuz) iesire('Sesiunea a expirat. Intră din nou.'); else expTimer = setTimeout(programeazaExp, 60000); });
+  }, Math.max(0, S.exp - Date.now() - 300000));
+}
+async function reiaIntrarea() {
+  $('fLogin').hidden = true; $('lgReia').hidden = false; $('lgReiaB').hidden = true; $('lgReiaT').textContent = 'Dispozitivul e ținut minte, nu trebuie parola.';
+  try { await reinnoieste(); $('lgReia').hidden = true; $('fLogin').hidden = false; porneste(); }
+  catch (e) {
+    if (e.refuz) { iesire('Intră din nou cu parola.'); return; }
+    $('lgReiaT').textContent = e.message; $('lgReiaB').hidden = false; $('lgReiaB').onclick = reiaIntrarea;
+  }
+}
 function porneste() {
   $('login').hidden = true; $('app').hidden = false;
   construiesteNav();
@@ -1447,7 +1504,7 @@ function porneste() {
   CURENTI.forEach(function (x) { x.dimensioneaza(); x.actualizeaza(); });
   $('euNume').textContent = S.nume || ''; $('euRol').textContent = (S.rol === 'asociat' ? 'acces complet' : 'acces Tamara') + ', v' + VER;
   $('av').textContent = (S.nume || '?').charAt(0).toUpperCase();
-  clearTimeout(expTimer); if (S.exp) expTimer = setTimeout(function () { iesire('Sesiunea de 12 ore s-a încheiat. Intră din nou.'); }, Math.max(0, S.exp - Date.now()));
+  programeazaExp();
   if (!S.id) api('eu').then(function (r) { S.id = r.id; S.nume = r.nume; localStorage.setItem('eco_sesiune', JSON.stringify(S)); $('euNume').textContent = S.nume; }).catch(function () { });
   mergi((location.hash || '#azi').slice(1));
   var c = citesteC('azi'); if (c) aplicaBadge(c.d);
@@ -2682,7 +2739,7 @@ PAGINI.oportunitati = function (m) {
 };
 window.addEventListener('message', function (e) {
   if (e.origin !== location.origin || !e.data) return;
-  if (e.data.ecoSesiune === 'expirata' && S.sesiune) { iesire('Sesiunea a expirat. Intră din nou.'); }
+  if (e.data.ecoSesiune === 'expirata' && S.sesiune) { if (semnDisp()) reinnoieste().catch(function (x) { if (x.refuz) iesire('Sesiunea a expirat. Intră din nou.'); }); else iesire('Sesiunea a expirat. Intră din nou.'); }
 });
 
 PAGINI.contracteRegistru = function (m) {
@@ -3281,7 +3338,7 @@ PAGINI.jurnal = function (m) {
 // ---------- Parole ----------
 PAGINI.chei = async function (m) {
   var form = function (id, titlu, buton, nota) { return '<form class="panou pad" id="' + id + '" style="max-width:520px"><h2>' + titlu + '</h2>' + (nota ? '<p class="mic-t" style="margin-top:6px">' + nota + '</p>' : '') + '<label for="' + id + '0">Parola ta de acum</label><input id="' + id + '0" type="password" autocomplete="current-password" required><label for="' + id + '1">Parola nouă</label><input id="' + id + '1" type="password" autocomplete="new-password" minlength="8" required><label for="' + id + '2">Parola nouă, încă o dată</label><input id="' + id + '2" type="password" autocomplete="new-password" minlength="8" required><button class="btn" type="submit" style="margin-top:16px">' + buton + '</button></form>'; };
-  var h = '<div class="cap"><div><h1>Parole</h1><p>Parolele se păstrează doar ca amprentă. După schimbare, sesiunile deschise cu parola veche se închid.</p></div></div>';
+  var h = '<div class="cap"><div><h1>Parole</h1><p>Parolele se păstrează doar ca amprentă. După schimbare, toate dispozitivele ținute minte pe contul respectiv cer din nou parola. Dacă pierzi un telefon, schimbă parola aici.</p></div></div>';
   h += form('fMea', 'Parola contului ' + esc(S.nume || ''), 'Schimbă parola', 'Minimum 8 caractere. Dacă e contul comun, anunță-i și pe ceilalți.');
   if (S.rol === 'asociat') { h += '<div class="sectiune"><h2>Conturile</h2><div class="tabwrap" style="max-width:820px"><table><thead><tr><th>Cont</th><th>Acces</th><th>Stare</th><th>Setată</th><th>Ultima intrare</th></tr></thead><tbody id="kB"><tr><td colspan="5"><div class="sk" style="height:14px"></div></td></tr></tbody></table></div></div><div class="sectiune">' + form('fTam', 'Parola contului Tamara', 'Schimbă parola Tamarei') + '</div>'; }
   m.innerHTML = h;
@@ -3348,7 +3405,7 @@ function deschideConvDinPaleta(sid) {   // v0.19.3
 })();
 // ---------- pornire ----------
 try { var ms0 = sessionStorage.getItem('eco_mesaj'); sessionStorage.removeItem('eco_mesaj'); if (ms0 && !S.sesiune) setTimeout(function () { toast(ms0); }, 60); } catch (e) { }
-if (S.sesiune) porneste(); else { $('login').hidden = false; deseneazaContur(); setTimeout(function () { $('cheie').focus(); }, 50); }
+if (S.sesiune) porneste(); else if (semnDisp()) { $('login').hidden = false; deseneazaContur(); reiaIntrarea(); } else { $('login').hidden = false; deseneazaContur(); setTimeout(function () { $('cheie').focus(); }, 50); }
 </script>
 </body>
 </html>
