@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5OV7Hy87U5x8+hlPHb5uINGwrrdGs2fte55JuZTWM3o='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9WLLAkPQSAe9BNchYXaztOZ/hwzUb+nt1zN5i0RPwTQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1125,7 +1125,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.24.0';
+var VER = '0.25.0';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -1665,7 +1665,7 @@ window.addEventListener('resize', function () { if (location.hash.slice(1) === '
 // ---------- Taskuri (v0.11.0, Sebastian 02.12.2026) ----------
 // Ce a cerut: buton pentru taskurile terminate pe lângă „toate”; zona colorată pe categoria taskului; grupare după stadiu (neînceput / în lucru / terminat);
 // coloane: denumire, responsabil, status, termen, timp până la termen, mutare (Mâine / Luni / Altă dată, colorate clasic). Plus top 3 al zilei pentru Tamara.
-var TS = { vedere: 'deschise', grup: 'termen', cat: 'toate', q: '', lista: [], top: null };
+var TS = { vedere: 'deschise', grup: 'prioritate', cat: 'toate', q: '', lista: [], top: null };
 var CAT_T = [['Contabilitate', 'albastru'], ['ANAF și taxe', 'rosu'], ['Plăți și încasări', 'verde'], ['Contracte', 'mov'], ['Firme și acte', 'galben'], ['Auto', 'portocaliu'], ['Bani între firme', 'teal'], ['Altele', 'gri']];
 var STADII = { neinceput: ['Neînceput', 'albastru'], lucru: ['În lucru', 'galben'], terminat: ['Terminat', 'verde'] };
 function fara(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -1693,6 +1693,10 @@ function timpPill(t) {
   return '<span class="tp ' + (z <= 7 ? 'albastru' : 'verde') + '">în ' + z + ' zile</span>';
 }
 function catChip(c) { return '<span class="kc k-' + catCul(c) + '">' + esc(c) + '</span>'; }
+// v0.25.0 (Sebastian 29.12.2026): cele patru clase, aceleași la clarificări și la taskuri; clasa o calculează serverul
+var CLASE = { 1: ['Important și urgent', 'rosu'], 2: ['Important, neurgent', 'albastru'], 3: ['Urgent, neimportant', 'galben'], 4: ['Neurgent, neimportant', 'gri'] };
+function clasaChip(c) { return CLASE[c] ? '<span class="kc k-' + CLASE[c][1] + '">' + CLASE[c][0] + '</span>' : ''; }
+function leiN(x) { var t = String(x == null ? '' : x).replace(/[^\d.,]/g, ''); if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t) || 0; }
 function randTask2(t) {
   var c = catTask(t), st = stadiu(t), facut = st === 'terminat', inTop = TS.top && TS.top.ids.indexOf(t.ID) >= 0;
   return '<div class="t2 k-' + catCul(c) + (facut ? ' facut' : '') + '" data-id="' + esc(t.ID) + '" role="row" tabindex="0">' +
@@ -1803,7 +1807,7 @@ PAGINI.taskuri = function (m) {
     var h = '<div class="cap"><div><h1>Taskuri</h1><p>Ce e de făcut în TEG. Bifează cercul ca să închizi un task, schimbă statusul sau mută-l direct din listă; deschide-l ca să lucrezi cu Claudiu.</p></div><div class="act"><div class="camp-cautare">' + ic('cauta') + '<input id="tQ" placeholder="Caută în taskuri" value="' + esc(TS.q) + '" aria-label="Caută în taskuri"></div><button class="btn" id="tNou" type="button">' + ic('plus') + 'Task nou</button></div></div>';
     h += '<div data-top3></div>';
     h += '<div class="t2-bara"><div class="seg" role="group" aria-label="Ce arăt">' + [['deschise', 'De făcut'], ['toate', 'Toate'], ['terminate', 'Terminate']].map(function (x) { return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (TS.vedere === x[0]) + '">' + x[1] + ' <span data-nv="' + x[0] + '"></span></button>'; }).join('') + '</div>' +
-      '<div class="seg" role="group" aria-label="Grupează după">' + [['termen', 'Termen'], ['stadiu', 'Status'], ['categorie', 'Categorie']].map(function (x) { return '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (TS.grup === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+      '<div class="seg" role="group" aria-label="Grupează după">' + [['prioritate', 'Priorități'], ['termen', 'Termen'], ['stadiu', 'Status'], ['categorie', 'Categorie']].map(function (x) { return '<button type="button" data-g="' + x[0] + '" aria-pressed="' + (TS.grup === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
     h += '<div class="filtre t2-cat" id="tCat"></div><div id="tLista"></div>';
     m.innerHTML = h;
     desTaskuri = function () {
@@ -1817,7 +1821,8 @@ PAGINI.taskuri = function (m) {
       $('tCat').querySelectorAll('button').forEach(function (b) { b.onclick = function () { TS.cat = b.dataset.c; desTaskuri(); }; });
       if (TS.cat !== 'toate') L = L.filter(function (t) { return catTask(t) === TS.cat; });
       var G;
-      if (TS.grup === 'stadiu') G = Object.keys(STADII).map(function (k) { return [STADII[k][0], STADII[k][1], L.filter(function (t) { return stadiu(t) === k; })]; });
+      if (TS.grup === 'prioritate') G = [1, 2, 3, 4].map(function (k) { return [CLASE[k][0], CLASE[k][1], L.filter(function (t) { return t.Stare !== 'făcut' && (t.clasa || 4) === k; })]; }).concat([['Terminate', 'verde', L.filter(function (t) { return t.Stare === 'făcut'; })]]);
+      else if (TS.grup === 'stadiu') G = Object.keys(STADII).map(function (k) { return [STADII[k][0], STADII[k][1], L.filter(function (t) { return stadiu(t) === k; })]; });
       else if (TS.grup === 'categorie') G = CAT_T.map(function (k) { return [k[0], k[1], L.filter(function (t) { return catTask(t) === k[0]; })]; });
       else {
         var g = function (f) { return L.filter(function (t) { return t.Stare !== 'făcut' && f(t.zile); }); }, nul = function (z) { return z === null || z === undefined || z === ''; };
@@ -2275,7 +2280,7 @@ function dqToate() {
       c: { subiect: k.charAt(0) === 'r' ? k.slice(1).split('.').map(function (r) { return 'r' + r; }).join(', ') : 'Răspuns trimis', puncte: [], intrebare: '', variante: [], randuri: k.charAt(0) === 'r' && k.indexOf('x') < 0 ? k.slice(1).split('.').map(Number) : [] } }); });
     if (f === 'trimise' && !Object.keys(q.trimisC || {}).length && q.trimis && !l.some(function (x) { return x.k === ''; })) out.push({ id: q.nr + '|', q: q, k: '', i: 0, n: 1, fantoma: true, firma: q.firma, p: dqPrep(q), c: { subiect: q.subiect, puncte: [], intrebare: '', variante: [], randuri: [] } });
   });
-  out.sort(function (a, b) { return dqRang(a.firma) - dqRang(b.firma) || String(a.firma || '').localeCompare(String(b.firma || '')) || a.q.nr - b.q.nr || a.i - b.i; });
+  out.sort(function (a, b) { return (a.q.clasa || 4) - (b.q.clasa || 4) || (a.q.nr === b.q.nr ? 0 : String(b.q.luna || '').localeCompare(String(a.q.luna || '')) || leiN(b.q.suma) - leiN(a.q.suma)) || dqRang(a.firma) - dqRang(b.firma) || String(a.firma || '').localeCompare(String(b.firma || '')) || a.q.nr - b.q.nr || a.i - b.i; });
   return out;
 }
 // v0.14.2: punctele la care s-a răspuns deja la tot (Claudiu nu mai face carduri): separat, cu „Întreabă oricum”
@@ -2355,7 +2360,7 @@ function dqArata() {
   var suma = c && c.suma ? c.suma : (x.n === 1 ? q.suma : '');
   var h = '<div class="dq-prog" aria-hidden="true"><i style="width:' + Math.round((idx + 1) / l.length * 100) + '%"></i></div>' +
     '<article class="dq panou" data-s="lucru" aria-labelledby="dqT">' +
-    '<div class="dq-cap"><span class="dq-nr">' + (idx + 1) + ' din ' + l.length + '</span><span class="pill">Nr. ' + q.nr + (x.n > 1 ? ' · subiectul ' + (x.i + 1) + ' din ' + x.n : '') + '</span>' + (x.firma ? chipFirma(x.firma, x.firma) : '') + (suma ? '<span class="kc k-verde">' + esc(String(suma).replace(/\s*lei$/i, '')) + ' lei</span>' : '') +
+    '<div class="dq-cap"><span class="dq-nr">' + (idx + 1) + ' din ' + l.length + '</span>' + clasaChip(q.clasa) + '<span class="pill">Nr. ' + q.nr + (x.n > 1 ? ' · subiectul ' + (x.i + 1) + ' din ' + x.n : '') + '</span>' + (x.firma ? chipFirma(x.firma, x.firma) : '') + (suma ? '<span class="kc k-verde">' + esc(String(suma).replace(/\s*lei$/i, '')) + ' lei</span>' : '') +
     (q.adaugat ? '<span class="mic-t">din ' + esc(String(q.adaugat).slice(0, 10)) + '</span>' : '') + '<span class="dq-st">' + dqStare(tr) + '</span></div>' +
     '<h2 id="dqT" class="dq-subiect">' + esc(c && c.subiect ? c.subiect : (p && p.titlu ? p.titlu : q.subiect)) + '</h2>' +
     (x.n > 1 && p && p.titlu ? '<p class="mic-t dq-din">Din punctul Nr. ' + q.nr + ': ' + esc(p.titlu) + ' (' + x.n + ' subiecte, fiecare cu cardul lui)</p>' : '');
