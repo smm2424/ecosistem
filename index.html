@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uZIe3k5wOIu52gBvhrQHkpJX21/ETW6AYPllu8b6X5E='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5OV7Hy87U5x8+hlPHb5uINGwrrdGs2fte55JuZTWM3o='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -390,6 +390,11 @@ tr.rand-fisa{cursor:pointer}tr.rand-fisa:hover td{background:var(--surface2)}
 .msg-ai ul,.msg-ai ol{margin:6px 0;padding-left:22px}
 .msg-ai li{margin:3px 0}
 .msg-ai h4{font-size:15px;margin:14px 0 4px}
+.msg-but{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
+.msg-but-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.msg-but-n{flex:0 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;color:var(--ink2)}
+.msg-but .btn{text-decoration:none}
+@media (max-width:640px){.msg-but-n{flex:1 1 100%}}
 .msg-ai code{font-size:.92em;padding:1px 5px;border-radius:5px;background:var(--sunk)}
 .msg-ai pre{margin:8px 0;padding:12px;border-radius:10px;background:var(--sunk);overflow:auto;font-size:13px}
 .msg-ai pre code{padding:0;background:none}
@@ -1120,7 +1125,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.23.0';
+var VER = '0.24.0';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -1168,6 +1173,7 @@ var IC = {
  foaie: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
  grafic: '<path d="M5 19v-7M12 19V5M19 19v-4M3 19h18"/>',
  masina: '<path d="M3 16V8a1 1 0 0 1 1-1h10v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+ jos: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>',
  dosar: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
 };
 function ic(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
@@ -2178,7 +2184,7 @@ function mesajeHtml(st) {
   var h = st.ordine.map(function (id) {
     var x = st.ev[id]; if (!x) return '';
     if (x.t === 'user.message') return mesajPlatforma(x.text) || '<div class="msg-eu">' + esc(curataMesaj(x.text)) + '</div>';
-    if (x.t === 'agent.message') return '<div class="msg-ai">' + md(x.text) + '</div>';
+    if (x.t === 'agent.message') return '<div class="msg-ai">' + md(x.text) + butoaneMesaj(x.text) + '</div>';
     if (x.unealta) return '';
     if (x.t === 'session.error') return '<div class="err">' + esc(x.text) + '</div>';
     return '';
@@ -2195,6 +2201,7 @@ function md(t) {
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1<i>$2</i>');
     s = s.replace(/\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+)\)/g, function (m0, txt, u) { var uu = urlSigur(u.replace(/&amp;/g, '&')); var dom = domeniu(uu); var cunoscut = /(^|\.)(docs\.google\.com|drive\.google\.com|teg\.ro)$/.test(dom); return cunoscut ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(uu) + '">' + txt + '</a>' : txt + ' <span class="dom">(link extern neverificat: ' + esc(dom) + ')</span>'; });
+    s = s.replace(/(^|[\s(>„:])(https:\/\/[^\s<>"'„”)]+[^\s<>"'„”).,;:!?])/g, function (m0, x, u) { var uu = urlSigur(u.replace(/&amp;/g, '&')); return domCunoscut(uu) ? x + '<a target="_blank" rel="noopener noreferrer" href="' + esc(uu) + '">' + linkNume(uu) + '</a>' : m0; });   // v0.24.0: adresa goală devine link cu nume
     return s;
   }
   function golTab() { if (!tab.length) return;
@@ -2216,8 +2223,26 @@ function md(t) {
   golTab(); golLista();
   return out.join('');
 }
+// v0.24.0 (Sebastian 29.12.2026: „link-urile să fie hyperlink direct + casete de deschidere la finalul mesajului: link drive, PDF, unde apeși și îl descarci”)
+function linkNume(u) { return /\/folders\//.test(u) ? 'folderul din Drive' : /spreadsheets\/d\//.test(u) ? (/range=/.test(u) ? 'rândul din foaie' : 'foaia') : /document\/d\//.test(u) ? 'documentul' : /drive\.google\.com/.test(u) ? 'fișierul din Drive' : domeniu(u); }
+function butoaneMesaj(t) {
+  var l = [], vaz = {}, re = /\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+)\)|(https:\/\/(?:drive|docs)\.google\.com\/[^\s<>"'„”)]+)/g, m; t = String(t || '').replace(/```[\s\S]*?```/g, '');
+  while ((m = re.exec(t))) {
+    var u = urlSigur(String(m[2] || m[3]).replace(/[.,;:!?]+$/, '')), nume = String(m[1] || '').replace(/[*`]/g, '').trim(); if (!domCunoscut(u)) continue;
+    var id = (/\/(?:file|document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([-\w]{20,})/.exec(u) || /[?&]id=([-\w]{20,})/.exec(u) || /\/folders\/([-\w]{20,})/.exec(u) || [])[1]; if (!id) continue;
+    var tip = /\/folders\//.test(u) ? 'folder' : /spreadsheets\//.test(u) ? 'foaie' : /document\/d/.test(u) ? 'doc' : 'fisier', k = id + (/[&#?]range=/.test(u) ? u.split('range=')[1] : '');
+    if (vaz[k]) { if (nume && (!vaz[k].nume || /^(pdf|link|descarc|deschide)/i.test(vaz[k].nume))) vaz[k].nume = nume; continue; } l.push(vaz[k] = { id: id, u: /uc\?export=download/.test(u) ? 'https://drive.google.com/file/d/' + id + '/view' : u, tip: tip, nume: /^(pdf|link|descarc|deschide)/i.test(nume) ? '' : nume, rand: /[&#?]range=/.test(u) });
+  }
+  l = l.filter(function (x) { return !x.rand; }); if (!l.length || l.length > 6) return '';
+  var a = function (u, ico, txt, ce, desc) { return '<a class="btn sec mic" target="_blank" rel="noopener noreferrer" href="' + esc(u) + '"' + (desc ? ' download' : '') + ' aria-label="' + esc(txt + (ce ? ': ' + ce : '')) + '">' + ic(ico) + esc(txt) + '</a>'; };
+  return '<div class="msg-but">' + l.map(function (x) {
+    var n = x.nume || '', b = x.tip === 'folder' ? a(x.u, 'dosar', 'Folder', n) : x.tip === 'foaie' ? a(x.u, 'foaie', 'Deschide foaia', n) + a('https://docs.google.com/spreadsheets/d/' + x.id + '/export?format=xlsx', 'jos', 'Excel', n, 1)
+      : x.tip === 'doc' ? a(x.u, 'foaie', 'Deschide documentul', n) + a('https://docs.google.com/document/d/' + x.id + '/export?format=pdf', 'jos', 'PDF', n, 1)
+      : a(x.u, 'foaie', 'Link Drive', n) + a('https://drive.google.com/uc?export=download&id=' + x.id, 'jos', /\.(docx?|xlsx?|zip|jpe?g|png|csv)\b/i.test(n) ? 'Descarcă' : 'PDF', n, 1);
+    return '<div class="msg-but-r">' + (l.length > 1 && n ? '<span class="msg-but-n" title="' + esc(n) + '">' + esc(n) + '</span>' : '') + b + '</div>'; }).join('') + '</div>';
+}
 function curataMesaj(t) { t = String(t || ''); var i = /\[Mesajul despre (?:acest task|această fișă):\]\n+/.exec(t); if (i) return t.slice(i.index + i[0].length); return t.replace(/^\[[^\]]*\]\n(\[Atașamente[^\]]*\]\n)?/, ''); }
-var ETICHETE = { cauta_drive: 'Caut în Drive', lista_folder: 'Citesc un folder', structura_sursa: 'Mă uit în foi', citeste_foaie: 'Citesc o foaie', citeste_fisier: 'Citesc un fișier', task_nou: 'Creez un task', cash_flow_randuri_noi: 'Pregătesc rândurile de aprobat', cash_flow_rezultat: 'Verific ce a scris botul', cash_flow_modifica: 'Pregătesc modificarea de aprobat', foaie_adauga_randuri: 'Pregătesc rândurile de aprobat', foaie_modifica_celule: 'Pregătesc celulele de aprobat', cerere_plata: 'Pregătesc cererea de plată', money_cauta: 'Caut în Money', money_modifica: 'Pregătesc schimbarea din Money', nucleu: 'Caut în extrase', memorie: 'Citesc din memorie', cash_flow_cauta: 'Caut în cash flow', bash: 'Calculez', write: 'Scriu un fișier', read: 'Citesc' };
+var ETICHETE = { cauta_drive: 'Caut în Drive', lista_folder: 'Citesc un folder', structura_sursa: 'Mă uit în foi', citeste_foaie: 'Citesc o foaie', citeste_fisier: 'Citesc un fișier', task_nou: 'Creez un task', pune_document: 'Pun documentul la locul lui', arhiva: 'Desfac arhiva', proceseaza_document: 'Citesc și așez documentul', contracte_cauta: 'Caut contractul', cash_flow_randuri_noi: 'Pregătesc rândurile de aprobat', cash_flow_rezultat: 'Verific ce a scris botul', cash_flow_modifica: 'Pregătesc modificarea de aprobat', foaie_adauga_randuri: 'Pregătesc rândurile de aprobat', foaie_modifica_celule: 'Pregătesc celulele de aprobat', cerere_plata: 'Pregătesc cererea de plată', money_cauta: 'Caut în Money', money_modifica: 'Pregătesc schimbarea din Money', nucleu: 'Caut în extrase', memorie: 'Citesc din memorie', cash_flow_cauta: 'Caut în cash flow', bash: 'Calculez', write: 'Scriu un fișier', read: 'Citesc' };
 
 // ---------- De clarificat: întrebări una după alta, răspunsul trece prin bot ----------
 // v0.10.0 (Sebastian 26-27.11): întrebarea, variante simple / multiple + text liber, linkuri la referințe; răspunsul pleacă la bot (cutia de comenzi).
@@ -3097,10 +3122,10 @@ PAGINI.asistent = async function (m) {
   $('asStop').onclick = async function () { if (AS.sid) { try { await api('asistent_opreste', { sid: AS.sid }); toast('Am oprit răspunsul.'); } catch (e) { toast(e.message, { err: true }); } } };
   $('asText').onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) trimiteAs(); };
   $('asText').oninput = function () { this.style.height = 'auto'; this.style.height = Math.min(240, this.scrollHeight) + 'px'; };
-  $('asFis').onchange = function () { Array.from(this.files).forEach(function (f) { if (AS.fis.length < 5) AS.fis.push(f); }); this.value = ''; deseneazaAtas(); };
+  $('asFis').onchange = function () { Array.from(this.files).forEach(function (f) { if (AS.fis.length < 10) AS.fis.push(f); }); this.value = ''; deseneazaAtas(); };
   // v0.16.1 (Sebastian 03.12.2026 13:39: „am făcut un screenshot, am vrut să-i dau paste în Asistent Claudiu și nu a mers”): lipirea capturii merge și aici,
   // în câmpul de mesaj și oriunde în pagină (lista, conversația), nu doar în fișe
-  lipesteFisiere($('asText'), function (f) { if (AS.fis.length < 5) { AS.fis.push(f); deseneazaAtas(); } else toast('Cel mult 5 atașamente la un mesaj.', { err: true }); });
+  lipesteFisiere($('asText'), function (f) { if (AS.fis.length < 10) { AS.fis.push(f); deseneazaAtas(); } else toast('Cel mult 10 atașamente la un mesaj.', { err: true }); });
   if (AS_TEXT) { $('asText').value = AS_TEXT; AS_TEXT = ''; }
   randeazaChat(); deseneazaAtas();
   if (AS.sid) sondeaza();
@@ -3124,7 +3149,7 @@ function afiseazaIstoric(ist) {
 function marcheazaConv() { if (!$('asIst')) return; $('asIst').querySelectorAll('[data-sid]').forEach(function (b) { b.classList.toggle('activ', b.dataset.sid === AS.sid); }); }
 function deseneazaAtas() { var e = $('asAtas'); if (!e) return; e.innerHTML = AS.fis.map(function (f, i) { return '<span class="fis">' + esc(f.name) + '<button type="button" data-i="' + i + '" aria-label="Scoate ' + esc(f.name) + '">' + ic('x') + '</button></span>'; }).join(''); e.querySelectorAll('button').forEach(function (b) { b.onclick = function () { AS.fis.splice(Number(b.dataset.i), 1); deseneazaAtas(); }; }); }
 function citesteFisiere(files) {
-  return Promise.all((files || []).slice(0, 5).map(function (f) { return new Promise(function (ok, nu) {
+  return Promise.all((files || []).slice(0, 10).map(function (f) { return new Promise(function (ok, nu) {
     if (f.size > 15 * 1024 * 1024) return nu(new Error('Fișier prea mare (peste 15 MB): ' + f.name));
     var r = new FileReader(); r.onload = function () { ok({ nume: f.name, mime: f.type, date: String(r.result).split(',')[1] }); }; r.onerror = function () { nu(new Error('Nu am putut citi ' + f.name)); }; r.readAsDataURL(f); }); }));
 }
