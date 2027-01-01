@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9WLLAkPQSAe9BNchYXaztOZ/hwzUb+nt1zN5i0RPwTQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Vp0DR3TY82cXEMvy8lnNfT6M1QM8SRJX7xpZMi1OmfQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; frame-src 'self' https://drive.google.com https://docs.google.com; base-uri 'none'; form-action 'none'; manifest-src 'none'">
 <meta name="theme-color" content="#06120B">
 <title>Ecosistem TEG</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -1125,7 +1125,7 @@ main[data-s] .sectiune>h2.gh::before{display:none}
 
 <script>
 'use strict';
-var VER = '0.25.0';
+var VER = '0.25.1';
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('încadrat'); }
 var API = 'https://script.google.com/macros/s/AKfycbwbmB-2kFQXtYGAWs1skzBr2QVOBTBF8Tc4VcWWpbelzpO6Yssfx1UYxk1mOqLnkpEsAQ/exec';
 var S = { sesiune: null };
@@ -2246,7 +2246,9 @@ function butoaneMesaj(t) {
       : a(x.u, 'foaie', 'Link Drive', n) + a('https://drive.google.com/uc?export=download&id=' + x.id, 'jos', /\.(docx?|xlsx?|zip|jpe?g|png|csv)\b/i.test(n) ? 'Descarcă' : 'PDF', n, 1);
     return '<div class="msg-but-r">' + (l.length > 1 && n ? '<span class="msg-but-n" title="' + esc(n) + '">' + esc(n) + '</span>' : '') + b + '</div>'; }).join('') + '</div>';
 }
-function curataMesaj(t) { t = String(t || ''); var i = /\[Mesajul despre (?:acest task|această fișă):\]\n+/.exec(t); if (i) return t.slice(i.index + i[0].length); return t.replace(/^\[[^\]]*\]\n(\[Atașamente[^\]]*\]\n)?/, ''); }
+function curataMesaj(t) { t = String(t || ''); var i = /\[Mesajul despre (?:acest task|această fișă):\]\n+/.exec(t); if (i) return t.slice(i.index + i[0].length); var u; t = t.replace(/^\[[^\]]*\]\n/, '');
+  do { u = t; t = t.replace(/^\[CE E VALABIL ACUM[\s\S]*?\n\]\n/, '').replace(/^\[(?:Atașamente|Conversația de dinainte|Platforma Ecosistem)[^\n]*\]\n/, ''); } while (t !== u);   // v0.25.1: registrul trimis lui Claudiu nu se vede în bula omului
+  return t; }
 var ETICHETE = { cauta_drive: 'Caut în Drive', lista_folder: 'Citesc un folder', structura_sursa: 'Mă uit în foi', citeste_foaie: 'Citesc o foaie', citeste_fisier: 'Citesc un fișier', task_nou: 'Creez un task', pune_document: 'Pun documentul la locul lui', arhiva: 'Desfac arhiva', proceseaza_document: 'Citesc și așez documentul', contracte_cauta: 'Caut contractul', cash_flow_randuri_noi: 'Pregătesc rândurile de aprobat', cash_flow_rezultat: 'Verific ce a scris botul', cash_flow_modifica: 'Pregătesc modificarea de aprobat', foaie_adauga_randuri: 'Pregătesc rândurile de aprobat', foaie_modifica_celule: 'Pregătesc celulele de aprobat', cerere_plata: 'Pregătesc cererea de plată', money_cauta: 'Caut în Money', money_modifica: 'Pregătesc schimbarea din Money', nucleu: 'Caut în extrase', memorie: 'Citesc din memorie', cash_flow_cauta: 'Caut în cash flow', bash: 'Calculez', write: 'Scriu un fișier', read: 'Citesc' };
 
 // ---------- De clarificat: întrebări una după alta, răspunsul trece prin bot ----------
